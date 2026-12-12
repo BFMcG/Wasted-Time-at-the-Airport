@@ -287,16 +287,16 @@ class AirlineStats:
 
     COLUMNS_AVG = (
         ImageColumn("Airline", "airline_name", FULL_LOGOS),
-        Column("Yesterday", "avg_delay_yest", fmt=hr_min_secs, default="-"),
-        Column("This Month", "avg_delay_month", fmt=hr_min_secs, default="-"),
-        Column("This Year", "avg_delay_year", fmt=hr_min_secs, default="-")
+        Column("Yesterday", "avg_delay_yest", fmt=hr_min_secs),
+        Column("This Month", "avg_delay_month", fmt=hr_min_secs),
+        Column("This Year", "avg_delay_year", fmt=hr_min_secs)
     )
 
     COLUMNS_PCT = (
         ImageColumn("Airline", "airline_name", FULL_LOGOS),
-        Column("Yesterday", "pct_delayed_yest", fmt=pct, default="-"),
-        Column("This Month", "pct_delayed_month", fmt=pct, default="-"),
-        Column("This Year", "pct_delayed_year", fmt=pct, default="-")
+        Column("Yesterday", "pct_delayed_yest", fmt=pct),
+        Column("This Month", "pct_delayed_month", fmt=pct),
+        Column("This Year", "pct_delayed_year", fmt=pct)
     )
 
     COLUMNS_TOT = (
