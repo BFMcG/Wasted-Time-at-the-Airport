@@ -12,8 +12,6 @@ year_flights as (
     CROSS JOIN params p
     WHERE a.dt >= date_trunc('year', p.yest)
     AND a.dt <= p.yest
-    -- Only looking at flights that had a delay
-    AND a.total_delay_secs > 0
 )
 
 SELECT airline_name,

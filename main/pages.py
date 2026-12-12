@@ -2,7 +2,7 @@ from html import escape
 
 from page_base import Page, Site
 from page_visuals import (
-    get_rows, get_one_row, min_num, hr_num, hr_min_secs, hr_min, short_date, short_month,
+    get_rows, get_one_row, pct, min_num, hr_num, hr_min_secs, hr_min, short_date, short_month,
     StatBlock, Section, LineChart, Column, ImageColumn, Table
 )
 
@@ -234,43 +234,70 @@ class LongestDelays:
     '''
 
     COLUMNS_YEST = (
-        ImageColumn("Airline", "airline_name", FULL_LOGOS),
-        Column("Flight", "flight_number"),
-        Column("Delay", "total_delay_secs", fmt=hr_min, default=0)
+        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        Column(col_name="Flight", view_col="flight_number"),
+        Column(col_name="Delay", view_col="total_delay_secs", fmt=hr_min, default=0)
     )
 
     COLUMNS_MON = (
-        ImageColumn("Airline", "airline_name", FULL_LOGOS),
-        Column("Date", "dt"),
-        Column("Flight #", "flight_number"),
-        Column("Delay", "total_delay_secs", fmt=hr_min, default=0)
+        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        Column(col_name="Date", view_col="dt"),
+        Column(col_name="Flight #", view_col="flight_number"),
+        Column(col_name="Delay", view_col="total_delay_secs", fmt=hr_min, default=0)
     )
 
-    COLUMNS_AVG = (
-        ImageColumn("Airline", "airline_name", FULL_LOGOS),
-        Column("Flight #", "flight_number"),
-        Column("Departures", "num_of_flights", align="center"),
-        Column("Delay", "average_delay_secs", fmt=hr_min, default=0)
+    COLUMNS_MED = (
+        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        Column(col_name="Flight #", view_col="flight_number"),
+        Column(col_name="Departures", view_col="num_of_flights", align="center"),
+        Column(col_name="Delay", view_col="median_delay_secs", fmt=hr_min, default=0)
+    )
+
+    COLUMNS_PCT = (
+        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        Column(col_name="Flight #", view_col="flight_number"),
+        Column(col_name="Departures", view_col="num_of_flights", align="center"),
+        Column(col_name="% Delayed", view_col="pct_flights_delayed", fmt=pct, default=0)
     )
 
     
 
     def body(self, document):
-        yesterday = Table(document, f"Yesterday ({short_date(document['data_date'])})", self.COLUMNS_YEST,
-                          "top_delays_yesterday", css_class="highlight-values")
-        month = Table(document, f"This Month ({short_month(document['data_date'])})", self.COLUMNS_MON,
-                          "top_delays_month", css_class="highlight-values")
-        flight = Table(document, f"*Most Delayed Flights on Avg. ({short_month(document['data_date'])})",
-                          self.COLUMNS_AVG, "top_delays_flights", css_class="highlight-values", 
-                          footnote="*Monthly average (average includes all departures) with 5 or more departures "
-                                   "(less than 5 at the start of the month).")
+        yesterday = Table(document, 
+                          table_name=f"Yesterday ({short_date(document['data_date'])})", 
+                          columns=self.COLUMNS_YEST,
+                          view_name="top_delays_yesterday", 
+                          css_class="highlight-values")
+        
+        month = Table(document, 
+                      table_name=f"This Month ({short_month(document['data_date'])})", 
+                      columns=self.COLUMNS_MON,
+                      view_name="top_delays_month", 
+                      css_class="highlight-values")
+        
+        flight_med = Table(document, 
+                           table_name=f"*Most Delayed Flights Median ({short_month(document['data_date'])})",
+                           columns=self.COLUMNS_MED, 
+                           view_name="top_delays_flights_med", 
+                           css_class="highlight-values", 
+                           footnote="*Flights with 5 or more departures "
+                                    "(less than 5 at the start of the month).")
+        
+        flight_pct = Table(document, 
+                           table_name=f"*Most Delayed Flights Percentage ({short_month(document['data_date'])})",
+                           columns=self.COLUMNS_PCT, 
+                           view_name="top_delays_flights_pct", 
+                           css_class="highlight-values", 
+                           footnote="*Flights with 5 or more departures "
+                                    "(less than 5 at the start of the month).")
 
         return (
             '    <h1 class="site-title">Longest Delays</h1>\n'
             '    <div class="table-row side-by-side">'
             + yesterday.to_html()
             + month.to_html()
-            + flight.to_html()
+            + flight_med.to_html()
+            + flight_pct.to_html()
             + "\n    </div>\n"
         )
 
@@ -281,39 +308,47 @@ class LongestDelays:
                     page_content=self)
 
 class AirlineStats:
-    @staticmethod
-    def pct(value):
-        return f"{value}%"
 
     COLUMNS_AVG = (
-        ImageColumn("Airline", "airline_name", FULL_LOGOS),
-        Column("Yesterday", "avg_delay_yest", fmt=hr_min_secs),
-        Column("This Month", "avg_delay_month", fmt=hr_min_secs),
-        Column("This Year", "avg_delay_year", fmt=hr_min_secs)
+        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        Column(col_name="Yesterday", view_col="avg_delay_yest", fmt=hr_min_secs),
+        Column(col_name="This Month", view_col="avg_delay_month", fmt=hr_min_secs),
+        Column(col_name="This Year", view_col="avg_delay_year", fmt=hr_min_secs)
     )
 
     COLUMNS_PCT = (
-        ImageColumn("Airline", "airline_name", FULL_LOGOS),
-        Column("Yesterday", "pct_delayed_yest", fmt=pct),
-        Column("This Month", "pct_delayed_month", fmt=pct),
-        Column("This Year", "pct_delayed_year", fmt=pct)
+        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        Column(col_name="Yesterday", view_col="pct_delayed_yest", fmt=pct),
+        Column(col_name="This Month", view_col="pct_delayed_month", fmt=pct),
+        Column(col_name="This Year", view_col="pct_delayed_year", fmt=pct)
     )
 
     COLUMNS_TOT = (
-        ImageColumn("Airline", "airline_name", FULL_LOGOS),
-        Column("Yesterday", "num_flights_yest", align="center", default="-"),
-        Column("This Month", "num_flights_month", align="center", default="-"),
-        Column("This Year", "num_flights_year", align="center", default="-")
+        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        Column(col_name="Yesterday", view_col="num_flights_yest", align="center", default="-"),
+        Column(col_name="This Month", view_col="num_flights_month", align="center", default="-"),
+        Column(col_name="This Year", view_col="num_flights_year", align="center", default="-")
     )
 
     def body(self, document):
-        avg_table = Table(document, "*Average Flight Delay", self.COLUMNS_AVG,
-                          "avg_delay_al_all", css_class="highlight-values",
-                          footnote="*Average only includes delayed flights")
-        pct_table = Table(document, "Percentage of Flights Delayed", self.COLUMNS_PCT,
-                          "pct_delays_all", css_class="highlight-values")
-        total_table = Table(document, "Total Flights Departed", self.COLUMNS_TOT, 
-                            "total_flights_all", css_class="highlight-values")
+        avg_table = Table(document, 
+                          table_name="*Average Flight Delay", 
+                          columns=self.COLUMNS_AVG,
+                          view_name="avg_delay_al_all", 
+                          css_class="highlight-values",
+                          footnote="*Average includes all flights")
+        
+        pct_table = Table(document, 
+                          table_name="Percentage of Flights Delayed", 
+                          columns=self.COLUMNS_PCT,
+                          view_name="pct_delays_all", 
+                          css_class="highlight-values")
+        
+        total_table = Table(document, 
+                            table_name="Total Flights Departed", 
+                            columns=self.COLUMNS_TOT, 
+                            view_name="total_flights_all", 
+                            css_class="highlight-values")
 
         return (
             '    <h1 class="site-title">Airline Statistics</h1>\n'

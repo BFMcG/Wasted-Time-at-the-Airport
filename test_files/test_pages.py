@@ -83,7 +83,8 @@ def test_longest_delays():
 
     assert "<h2>Yesterday (01/03)</h2>" in result
     assert "<h2>This Month (Jan)</h2>" in result
-    assert "<h2>*Most Delayed Flights on Avg. (Jan)</h2>" in result
+    assert "<h2>*Most Delayed Flights Median (Jan)</h2>" in result
+    assert "<h2>*Most Delayed Flights Percentage (Jan)</h2>" in result
 
 
 def test_airline_stats():
