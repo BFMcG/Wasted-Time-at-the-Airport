@@ -11,5 +11,5 @@ WHERE dt >= date_trunc('month',
 GROUP BY airline_name, flight_number
 HAVING COUNT(*) >= LEAST(5,
     DAY(date(current_timestamp AT TIME ZONE 'America/Los_Angeles') - interval '1' day))
-ORDER BY pct_flights_delayed, num_of_flights DESC
+ORDER BY pct_flights_delayed DESC, num_of_flights DESC
 LIMIT 10
