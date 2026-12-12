@@ -20,6 +20,14 @@ def get_one_row(views, name):
     rows = views.get(name) or []
     return rows[0] if rows else {}
 
+def pct(value):
+    '''
+    99.99 -> "99.99%
+    0.0   -> "0.0%"
+    '''
+    return f"{value}%"
+
+
 def hr_num(total_secs):
     '''
     122260 -> "33"

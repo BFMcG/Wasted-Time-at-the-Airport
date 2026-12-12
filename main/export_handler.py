@@ -13,7 +13,7 @@ AIRPORT = "KSAN"
 VIEWS = [
     "web_top_delays_yesterday",
     "web_top_delays_month",
-    "web_top_delays_flights",
+    "web_top_delays_flights_med",
     "web_avg_delay_al_all",
     "web_pct_delays_all",
     "web_total_flights_all",
@@ -22,7 +22,8 @@ VIEWS = [
     "web_year_stats",
     "web_total_delay_week",
     "web_average_delay_week",
-    "web_num_flights_delayed_week"
+    "web_num_flights_delayed_week",
+    "web_top_delays_flights_pct"
 ]
 
 

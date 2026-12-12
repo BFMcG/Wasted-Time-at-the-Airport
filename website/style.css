@@ -441,22 +441,16 @@ main {
   }
 }
 
-@media (min-width: 1401px) {
+@media (min-width: 1101px) {
   .table-row.side-by-side {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 32px;
-    max-width: 1600px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px 64px;
+    max-width: 1400px;
   }
 
   .table-row.side-by-side .data-table {
     max-width: none;
-  }
-
-  .table-row.side-by-side th,
-  .table-row.side-by-side td {
-    padding: 12px 14px;
-    font-size: 1rem;
   }
 
   .table-row.side-by-side h2 {
