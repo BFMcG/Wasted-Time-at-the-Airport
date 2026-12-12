@@ -35,7 +35,8 @@ WEB_SCHEMA = StructType([
     StructField("airline_code", StringType()),
     StructField("airline_name", StringType()),
     StructField("flight_number", StringType()),
-    StructField("total_delay_secs", IntegerType())
+    StructField("total_delay_secs", IntegerType()),
+    StructField("gate_delay", IntegerType())
 ])
 
 # So pytest will run properly from inside test_files/
@@ -110,21 +111,25 @@ def mock_web_airlines(spark):
     df = spark.createDataFrame(
         [
             # Zero Delay
-            ("2026-01-02", "UAL", "United", "1234", 0),
+            ("2026-01-02", "UAL", "United", "1234", 0, 0),
+            # Zero Delay, different day
+            ("2026-01-01", "UAL", "United", "1234", 0, 0),
             # Large Delay
-            ("2026-01-02", "UAL", "United", "567", 14461),
+            ("2026-01-02", "UAL", "United", "567", 14461, 600),
             # Over 24 hour delay
-            ("2026-01-02", "UAL", "United", "999", 90061),
+            ("2026-01-02", "UAL", "United", "999", 90061, 900),
             # Short Delay
-            ("2026-01-02", "SWA", "Southwest", "321", 300),
+            ("2026-01-02", "SWA", "Southwest", "321", 300, 300),
             # Medium Delay
-            ("2026-01-02", "DAL", "Delta", "456", 3661),
+            ("2026-01-02", "DAL", "Delta", "456", 3661, 600),
+            # Same Flight, different day
+            ("2026-01-01", "DAL", "Delta", "456", 7322, 600),
             # Flight from the previous day
-            ("2026-01-01", "SWA", "Southwest", "654", 7261),
+            ("2026-01-01", "SWA", "Southwest", "654", 7261, 600),
             # Flight from only different year
-            ("2025-01-02", "DAL", "Delta", "000", 25000),
+            ("2025-01-02", "DAL", "Delta", "000", 25000, 600),
             # Flight from different year/month/day
-            ("2025-12-31", "UAL", "United", "111", 50000),
+            ("2025-12-31", "UAL", "United", "111", 50000, 600)
         ],
         WEB_SCHEMA 
     )
@@ -167,8 +172,8 @@ def test_top_delays_yesterday(spark):
 
     df = spark.sql(
         '''
-        SELECT airline_code, flight_number, airline_name,
-        delay_hours, delay_minutes, total_delay_secs
+        SELECT airline_name, 
+        flight_number, total_delay_secs
         FROM web_top_delays_yesterday
         '''
     ).collect()
@@ -178,11 +183,11 @@ def test_top_delays_yesterday(spark):
     )
 
     expected = sorted([
-        ("UAL", "999", "United", 25, 1, 90061),
-        ("UAL", "567", "United", 4, 1, 14461),
-        ("DAL", "456", "Delta", 1, 1, 3661),
-        ("SWA", "321", "Southwest", 0, 5, 300),
-        ("UAL", "1234", "United", 0, 0, 0)
+        ("United", "999", 90061),
+        ("United", "567", 14461),
+        ("Delta", "456", 3661),
+        ("Southwest", "321", 300),
+        ("United", "1234", 0)
     ])
 
     assert rows == expected
@@ -193,8 +198,8 @@ def test_top_delays_month(spark):
 
     df = spark.sql(
         '''
-        SELECT dt, airline_code, flight_number, airline_name,
-        delay_hours, delay_minutes, total_delay_secs
+        SELECT dt, airline_name, 
+        flight_number, total_delay_secs
         FROM web_top_delays_month
         '''
     ).collect()
@@ -204,25 +209,27 @@ def test_top_delays_month(spark):
     )
 
     expected = sorted([
-        ("2026-01-02", "UAL", "999", "United", 25, 1, 90061),
-        ("2026-01-02", "UAL", "567", "United", 4, 1, 14461),
-        ("2026-01-01", "SWA", "654", "Southwest", 2, 1, 7261),
-        ("2026-01-02", "DAL", "456", "Delta", 1, 1, 3661),
-        ("2026-01-02", "SWA", "321", "Southwest", 0, 5, 300),
-        ("2026-01-02", "UAL", "1234", "United", 0, 0, 0)
+        ("2026-01-02", "United", "999", 90061),
+        ("2026-01-02", "United", "567", 14461),
+        ("2026-01-01", "Delta", "456", 7322),
+        ("2026-01-01", "Southwest", "654", 7261),
+        ("2026-01-02", "Delta", "456", 3661),
+        ("2026-01-02", "Southwest", "321", 300),
+        ("2026-01-02", "United", "1234", 0),
+        ("2026-01-01", "United", "1234", 0)
     ])
 
     assert rows == expected
 
 @pytest.mark.usefixtures("mock_web_airlines")
-def test_avg_delay_al_yesterday(spark):
-    run_view(spark, "web/12_avg_delay_al_yesterday.sql")
+def test_top_delays_flights(spark):
+    run_view(spark, "web/12_top_delays_flights.sql")
 
     df = spark.sql(
         '''
-        SELECT airline_name, num_flights_delayed, avg_delay_hours,
-        avg_delay_minutes, avg_delay_secs
-        FROM web_avg_delay_al_yesterday
+        SELECT airline_name, flight_number, 
+        average_delay_secs, num_of_flights
+        FROM web_top_delays_flights
         '''
     ).collect()
 
@@ -231,22 +238,21 @@ def test_avg_delay_al_yesterday(spark):
     )
 
     expected = sorted([
-        ("United", 1, 2, 0, 31),
-        ("Delta", 1, 1, 1, 1),
-        ("Southwest", 1, 0, 5, 0)
+        ("Delta", "456", 5492, 2),
+        ("United", "1234", 0, 2)
     ])
 
     assert rows == expected
 
 @pytest.mark.usefixtures("mock_web_airlines")
-def test_avg_delay_al_month(spark):
-    run_view(spark, "web/13_avg_delay_al_month.sql")
+def test_avg_delay_al_all(spark):
+    run_view(spark, "web/13_avg_delay_al_all.sql")
 
     df = spark.sql(
         '''
-        SELECT airline_name, num_flights_delayed, avg_delay_hours,
-        avg_delay_minutes, avg_delay_secs
-        FROM web_avg_delay_al_month
+        SELECT airline_name, avg_delay_yest, 
+        avg_delay_month, avg_delay_year
+        FROM web_avg_delay_al_all
         '''
     ).collect()
 
@@ -255,22 +261,22 @@ def test_avg_delay_al_month(spark):
     )
 
     expected = sorted([
-        ("United", 1, 2, 0, 31),
-        ("Southwest", 2, 1, 3, 1),
-        ("Delta", 1, 1, 1, 1)
+        ("United", 52261, 52261, 52261),
+        ("Southwest", 300, 3781, 3781),
+        ("Delta", 3661, 5492, 5492)
     ])
 
     assert rows == expected
 
 @pytest.mark.usefixtures("mock_web_airlines")
-def test_pct_delay_yesterday(spark):
-    run_view(spark, "web/14_pct_delays_yesterday.sql")
+def test_pct_delays_all(spark):
+    run_view(spark, "web/14_pct_delays_all.sql")
 
     df = spark.sql(
         '''
-        SELECT airline_name, 
-        pct_of_flights_delayed, num_flights
-        FROM web_pct_delays_yesterday
+        SELECT airline_name, pct_delayed_yest, 
+        pct_delayed_month, pct_delayed_year
+        FROM web_pct_delays_all
         '''
     ).collect()
 
@@ -279,22 +285,22 @@ def test_pct_delay_yesterday(spark):
     )
 
     expected = sorted([
-        ("Delta", 100.0, 1),
-        ("United", 66.67, 3),
-        ("Southwest", 100.0, 1)
+        ("United", 66.67, 50.0, 50.0),
+        ("Southwest", 100.0, 100.0, 100.0),
+        ("Delta", 100.0, 100.0, 100.0),
     ])
 
     assert rows == expected
 
 @pytest.mark.usefixtures("mock_web_airlines")
-def test_pct_delay_month(spark):
-    run_view(spark, "web/15_pct_delays_month.sql")
+def test_total_flights_all(spark):
+    run_view(spark, "web/15_total_flights_all.sql")
 
     df = spark.sql(
         '''
-        SELECT airline_name, 
-        pct_of_flights_delayed, num_flights
-        FROM web_pct_delays_month
+        SELECT airline_name, num_flights_yest, 
+        num_flights_month, num_flights_year
+        FROM web_total_flights_all
         '''
     ).collect()
 
@@ -303,54 +309,71 @@ def test_pct_delay_month(spark):
     )
 
     expected = sorted([
-        ("Delta", 100.0, 1),
-        ("United", 66.67, 3),
-        ("Southwest", 100.0, 2)
+        ("United", 3, 4, 4),
+        ("Southwest", 1, 2, 2),
+        ("Delta", 1, 2, 2),
     ])
 
     assert rows == expected
 
 @pytest.mark.usefixtures("mock_web_airlines")
-def test_total_delay_yesterday(spark):
-    run_view(spark, "web/16_total_delay_yesterday.sql")
+def test_yesterday_stats(spark):
+    run_view(spark, "web/16_yesterday_stats.sql")
 
     df = spark.sql(
         '''
-        SELECT delayed_flights_yesterday, 
-        days_wasted, hours_wasted,
-        minutes_wasted, secs_wasted
-        FROM web_total_delay_yesterday
+        SELECT delayed_flights_yest, days_wasted,
+        hours_wasted, minutes_wasted, secs_wasted,
+        pct_delayed_yest
+        FROM web_yesterday_stats
+        '''
+    ).collect()
+
+    row = tuple(df[0])
+
+    expected = (4, 1, 6, 8, 3, 80.0)
+
+    assert row == expected
+
+@pytest.mark.usefixtures("mock_web_airlines")
+def test_month_stats(spark):
+    run_view(spark, "web/17_month_stats.sql")
+
+    df = spark.sql(
+        '''
+        SELECT total_hours_at_gate, 
+        avg_delay_month_secs
+        FROM web_month_stats
+        '''
+    ).collect()
+
+    row = tuple(df[0])
+
+    expected = (1, 15383)
+
+    assert row == expected
+
+@pytest.mark.usefixtures("mock_web_airlines")
+def test_year_stats(spark):
+    run_view(spark, "web/18_year_stats.sql")
+
+    df = spark.sql(
+        '''
+        SELECT total_hours_wasted, trips_ny_to_lon,
+        delayed_flights
+        FROM web_year_stats
         '''
     ).collect()
 
     rows = tuple(df[0])
 
-    expected = (4, 1, 6, 8, 3)
-
-    assert rows == expected
-
-@pytest.mark.usefixtures("mock_web_airlines")
-def test_total_delay_month(spark):
-    run_view(spark, "web/17_total_delay_month.sql")
-
-    df = spark.sql(
-        '''
-        SELECT delayed_flights_month, 
-        days_wasted, hours_wasted,
-        minutes_wasted, secs_wasted
-        FROM web_total_delay_month
-        '''
-    ).collect()
-
-    rows = tuple(df[0])
-
-    expected = (5, 1, 8, 9, 4)
+    expected = (34, 4, 6)
 
     assert rows == expected
 
 @pytest.mark.usefixtures("mock_web_airlines")
 def test_total_delay_week(spark):
-    run_view(spark, "web/18_total_delay_week.sql")
+    run_view(spark, "web/19_total_delay_week.sql")
 
     df = spark.sql(
         '''
@@ -365,8 +388,54 @@ def test_total_delay_week(spark):
 
     expected = sorted([
         ("2025-12-31", 50000),
-        ("2026-01-01", 7261),
+        ("2026-01-01", 14583),
         ("2026-01-02", 108483)
+    ])
+
+    assert rows == expected
+
+@pytest.mark.usefixtures("mock_web_airlines")
+def test_average_delay_week(spark):
+    run_view(spark, "web/20_average_delay_week.sql")
+
+    df = spark.sql(
+        '''
+        SELECT dt, avg_delay_secs
+        FROM web_average_delay_week
+        '''
+    ).collect()
+
+    rows = sorted(
+                tuple(r) for r in df
+            )
+
+    expected = sorted([
+        ("2025-12-31", 50000),
+        ("2026-01-01", 4861),
+        ("2026-01-02", 21697)
+    ])
+
+    assert rows == expected
+
+@pytest.mark.usefixtures("mock_web_airlines")
+def test_num_flights_delayed_week(spark):
+    run_view(spark, "web/21_num_flights_delayed_week.sql")
+
+    df = spark.sql(
+        '''
+        SELECT dt, num_flights_delayed
+        FROM web_num_flights_delayed_week
+        '''
+    ).collect()
+
+    rows = sorted(
+                tuple(r) for r in df
+            )
+
+    expected = sorted([
+        ("2025-12-31", 1),
+        ("2026-01-01", 2),
+        ("2026-01-02", 4)
     ])
 
     assert rows == expected

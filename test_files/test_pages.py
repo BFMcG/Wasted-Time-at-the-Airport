@@ -1,115 +1,104 @@
 import pytest
-from pages import get_one_row, DelayCounter, HomePage
+from unittest.mock import MagicMock
 
-'''
+from pages import HomePage, LongestDelays, AirlineStats, SITE, FULL_LOGOS, NBSP, NBSP_XL, EX_SPACE
+
+WEEK_DATES = ["2026-01-01", "2026-01-02", "2026-01-03"]
+
+DOCUMENT = {
+    "data_date": "2026-01-03",
+    "generated_at": "2026-01-04",
+    "views": {
+        "yesterday_stats": [{"days_wasted": 0,
+                             "hours_wasted": 2, "minutes_wasted": 1,
+                             "secs_wasted": 1, "pct_delayed_yest": 25.0}],
+        "month_stats": [{"total_hours_at_gate": 100, "avg_delay_month_secs": 3661}],
+        "year_stats": [{"total_hours_wasted": 100, "trips_ny_to_lon": 14,
+                        "delayed_flights": 1000}]
+    },
+}
+
+
 
 @pytest.fixture
-def mock_miss_doc():
-    return {
-        "data_date": "2026-01-01",
-        "views": {"flights": [{"FLT1": "1234", "FLT2": "5678"}]},
-        "generated_at": "2026-01-01"
-    }
+def mock_chart():
+    chart = MagicMock()
+    chart.to_html.return_value = "<CHART>"
+    return chart
 
-def test_get_one_row(mock_miss_doc):
-    normal_result = get_one_row(mock_miss_doc["views"], "flights")
-    no_view = get_one_row(mock_miss_doc["views"], "test_name")
-    empty_flights = get_one_row({"flights": []}, "flights")
-    
-    assert normal_result == {"FLT1": "1234", "FLT2": "5678"}
-    assert no_view == {}
-    assert empty_flights == {}
+# Whole Site
+def test_every_page_renders():
+    result = SITE.render_all(DOCUMENT)
 
+    assert 'index.html' in result
+    assert 'longest_delays.html' in result
+    assert 'airline_stats.html' in result
 
-# DelayCounter
-def test_total_seconds():
-    delay_all = DelayCounter(1, 1, 1, 1)
-    delay_no_hrs = DelayCounter(1, 0, 1, 1)
+# Home Page
+def test_plural():
+    assert HomePage.plural(1, "day") == "day"
+    assert HomePage.plural("1", "day") == "day"
+    assert HomePage.plural(0, "day") == "days"
+    assert HomePage.plural(2, "day") == "days"
 
-    ts_all = delay_all.total_seconds
-    ts_no_hrs = delay_no_hrs.total_seconds
+def test_yesterday_section(mock_chart):
+    result = HomePage()._yesterday_section(DOCUMENT, mock_chart).to_html()
 
-    assert ts_all == 90061
-    assert ts_no_hrs == 86461
+    assert '<h2 class="section-title">Yesterday...</h2>' in result
 
-def test_to_html():
-    delay_all = DelayCounter(100, 2, 3, 0)
+    assert f'<span class="stat-value">0</span>{NBSP}days{EX_SPACE}' in result
+    assert f'<span class="stat-value">2</span>{NBSP}hours{EX_SPACE}' in result
+    assert f'<span class="stat-value">1</span>{NBSP}min{EX_SPACE}' in result
+    assert f'<span class="stat-value">1</span>{NBSP}sec{EX_SPACE}' in result
 
-    result = delay_all.to_html()
+    assert '<span class="stat-value">25%</span> of flights were delayed.' in result
 
-    expected = [(100, "days"), (2, "hours"), (3, "minutes"), (0, "seconds")]
+def test_month_section(mock_chart):
+    result = HomePage()._month_section(DOCUMENT, mock_chart).to_html()
 
-    for num, label in expected:
-        assert (f'<div class="unit"><span class="value">{num:02d}</span>'
-                f'<span class="label">{label}</span></div>'
-            ) in result
+    assert '<h2 class="section-title">This Month...</h2>' in result
 
-    assert result.count('<span class="colon">:</span>') == 3
+    assert '<p class="stat-sentence">Flights were delayed' in result
+    assert f'<span class="stat-value">1</span>{NBSP}hr{EX_SPACE}' in result
+    assert f'<span class="stat-value">1</span>{NBSP}min{EX_SPACE}' in result
+    assert f'<span class="stat-value">1</span>{NBSP}sec{EX_SPACE}' in result
 
+    assert f'<span class="stat-value">100</span> hours were wasted waiting at the gate.' in result
 
-# HomePage
-@pytest.fixture
-def mock_home_document():
-    return {
-            "data_date": "2026-01-01",
-            "views": {"total_delay_yesterday": 
-                    [{"delayed_flights_day": 10,
-                      "days_wasted": 1, 
-                      "hours_wasted": 1,
-                      "minutes_wasted": 1,
-                      "secs_wasted": 1}],
-                    "total_delay_month":
-                    [{"delayed_flights_month": 100,
-                      "days_wasted": 100, 
-                      "hours_wasted": 10,
-                      "minutes_wasted": 1,
-                      "secs_wasted": 0}]},
-            "generated_at": "2026-01-01"
-    }
+def test_year_section(mock_chart):
+    result = HomePage()._year_section(DOCUMENT, mock_chart).to_html()
 
-def test_home_body(mock_home_document):
-    result = HomePage().body(mock_home_document)
+    assert '<h2 class="section-title">This Year...</h2>' in result
 
-    # Title
-    assert "<h1>Time Wasted<br>at San Diego Airport</h1>" in result
+    assert '<span class="stat-value">100</span>' in result
+    assert 'hours were wasted so far,' in result
+    assert '<span class="stat-value">14</span>' in result
+    assert f'nonstop flights from New{NBSP_XL}York to London' in result
 
-    #_counter_block
-    # Total Seconds
-    assert result.count('<section class="counter-block">') == 2
-    assert 'data-total="90061"' in result
-    assert 'data-total="8676060"' in result
+    assert '<span class="stat-value">1000</span>' in result
+    assert f'flights were delayed.' in result
 
-    # Values
-    assert result.count('<span class="colon">:</span>') == 6
-    assert result.count('class="value">01<') == 5
-    assert 'class="value">100<' in result
-    assert 'class="value">10<' in result
-    assert 'class="value">00<' in result
+def test_longest_delays():
+    result = LongestDelays().body(DOCUMENT)
 
-    # Labels
-    assert result.count('<span class="label">days</span></div>') == 2
-    assert result.count('<span class="label">hours</span></div>') == 2
-    assert result.count('<span class="label">minutes</span></div>') == 2
-    assert result.count('<span class="label">seconds</span></div>') == 2
+    assert "<h2>Yesterday (01/03)</h2>" in result
+    assert "<h2>This Month (Jan)</h2>" in result
+    assert "<h2>*Most Delayed Flights on Avg. (Jan)</h2>" in result
 
 
-def test_home_body_missing():
-    result = HomePage().body({"views": {}})
+def test_airline_stats():
+    result = AirlineStats().body(DOCUMENT)
 
-    # Title
-    assert "<h1>Time Wasted<br>at San Diego Airport</h1>" in result
+    assert "*Average Flight Delay" in result
+    assert "Percentage of Flights Delayed" in result
+    assert "Total Flights Departed" in result
 
-    # Total Seconds
-    assert result.count('data-total="0"') == 2
+def test_make_page():
+    home_page = HomePage().make_page()
+    ld_page = LongestDelays().make_page()
+    as_page = AirlineStats().make_page()
 
-    # Values
-    assert result.count('<span class="colon">:</span>') == 6
-    assert result.count('class="value">00<') == 8
+    assert home_page.key == 'index.html'
+    assert ld_page.key == 'longest_delays.html'
+    assert as_page.key == 'airline_stats.html'
 
-    # Labels
-    assert result.count('<span class="label">days</span></div>') == 2
-    assert result.count('<span class="label">hours</span></div>') == 2
-    assert result.count('<span class="label">minutes</span></div>') == 2
-    assert result.count('<span class="label">seconds</span></div>') == 2
-
-'''

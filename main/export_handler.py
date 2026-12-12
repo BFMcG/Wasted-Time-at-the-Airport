@@ -11,15 +11,18 @@ S3_PREFIX = "data/web"
 AIRPORT = "KSAN"
 
 VIEWS = [
-    "web_avg_delay_al_month",
-    "web_avg_delay_al_yesterday",
-    "web_pct_delays_month",
-    "web_pct_delays_yesterday",
-    "web_top_delays_month",
     "web_top_delays_yesterday",
-    "web_total_delay_month",
-    "web_total_delay_yesterday",
-    "web_total_delay_week"
+    "web_top_delays_month",
+    "web_top_delays_flights",
+    "web_avg_delay_al_all",
+    "web_pct_delays_all",
+    "web_total_flights_all",
+    "web_yesterday_stats",
+    "web_month_stats",
+    "web_year_stats",
+    "web_total_delay_week",
+    "web_average_delay_week",
+    "web_num_flights_delayed_week"
 ]
 
 
