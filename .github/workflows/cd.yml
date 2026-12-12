@@ -81,10 +81,6 @@ jobs:
         run: |
           aws s3 cp website/style.css s3://${{ vars.WEB_BUCKET }}/website/style.css \
             --content-type "text/css" --cache-control "max-age=300"
-          aws s3 cp website/counter.js s3://${{ vars.WEB_BUCKET }}/website/counter.js \
-            --content-type "text/javascript" --cache-control "max-age=300"
-          aws s3 cp website/chart.js s3://${{ vars.WEB_BUCKET }}/website/chart.js \
-            --content-type "text/javascript" --cache-control "max-age=300"
           aws s3 sync website/images s3://${{ vars.WEB_BUCKET }}/website/images \
             --exclude "*" --include "*.webp" \
             --content-type "image/webp" --cache-control "max-age=86400"

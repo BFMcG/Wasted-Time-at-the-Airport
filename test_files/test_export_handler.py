@@ -18,11 +18,11 @@ def env(monkeypatch):
 @pytest.fixture
 def mock_views():
     return {
-        "avg_delay_al_yesterday": [
-            {"airline_name": "Southwest", "num_flights": 2, "avg_delay_min": 30}
-        ],
-        "pct_delays_yesterday": [
-            {"airline_name": "Southwest", "num_flights": 2, "pct_delay": 50.0}
+        "year_stats": [{"total_hours_wasted": 100, "trips_ny_to_lon": 14,
+                        "delayed_flights": 5000}],
+        "top_delays_yesterday": [
+            {"airline_name": "Delta", "flight_number": "123", "total_delay_secs": 7200},
+            {"airline_name": "United", "flight_number": "456", "total_delay_secs": 3600},
         ]
     }
 
@@ -102,7 +102,7 @@ def test_view_failure(mock_s3, mock_exporter):
     assert mock_s3.put_object.call_count == 0
 
 
-@pytest.mark.usefixtures("freeze_time")
+@pytest.mark.usefixtures("freeze_time", "mock_render_all")
 def test_writes_json_s3(mock_s3, mock_exporter, mock_views):
     '''
     Tests that the bucket has the correct objects
@@ -136,7 +136,7 @@ def test_writes_json_s3(mock_s3, mock_exporter, mock_views):
         "statusCode": 200,
         "bucket": "my-web-bucket",
         "key": args["Key"],
-        "record_count": 2,
+        "record_count": 3,
         "date": "2026-01-01"
     }
 

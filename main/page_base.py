@@ -21,7 +21,6 @@ LAYOUT = Template(
     $body
         <p class="footnote">Updated to date: $data_date</p>
       </main>
-    $scripts
     </body>
     </html>
     """
@@ -32,12 +31,11 @@ class Page:
     Base class for every web_page on the website.
     '''
 
-    def __init__(self, key, title, nav_label, page_content, scripts=()):
+    def __init__(self, key, title, nav_label, page_content):
         self.key = key
         self.title = title
         self.nav_label = nav_label
         self.page_content = page_content
-        self.scripts = scripts
 
     def nav_html(self, site_pages):
         '''
@@ -53,13 +51,11 @@ class Page:
         '''
         Wraps this page's body in shared layout.
         '''
-        script_tags = "\n".join(f'  <script src="{src}"></script>' for src in self.scripts)
         return LAYOUT.substitute(
             title=escape(self.title),
             nav=self.nav_html(site_pages),
             body=self.page_content.body(document),
             data_date=escape(document["data_date"]),
-            scripts=script_tags
         )
 
 class Site:
@@ -68,7 +64,7 @@ class Site:
     '''
     def __init__(self, pages):
         # Something wrong page.key
-        self.pages = [page.page_params() for page in pages]
+        self.pages = [page.make_page() for page in pages]
 
         # Check for duplicates
         keys = [page.key for page in self.pages]
