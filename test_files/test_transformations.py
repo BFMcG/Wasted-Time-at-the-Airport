@@ -256,14 +256,14 @@ def test_clean_flights(spark):
     df = spark.createDataFrame(
         [
             # Late: 5 min departure delay, 12:32 runway delay
-            ("2026-07-01", "FLT1", "SWA1234", ("KLAX",), 300,
+            (("KSAN",), "2026-07-01", "FLT1", "SWA1234", ("KLAX",), 300, 
              "2026-07-01T14:00:00Z",
              "2026-07-01T14:10:00Z",
              "2026-07-01T14:05:00Z", 
              "2026-07-01T14:17:32Z",
              "2026-07-02T07:01:00+00:00"),
             # Early: left the gate 10 secs early, 20:10 runway delay
-            ("2026-07-01", "FLT2", "UAL567", ("KSFO",), -10,
+            (("KLAX",), "2026-07-01", "FLT2", "UAL567", ("KSFO",),  -10,
              "2026-07-01T16:00:00Z",
              "2026-07-01T16:10:00Z", 
              "2026-07-01T15:59:50Z", 
@@ -276,8 +276,8 @@ def test_clean_flights(spark):
     mock_df = transformations.clean_flights(df)
 
     assert mock_df.columns == [
-        "dt", "fa_flight_id", "airline_code", "flight_number", 
-        "code_icao", "scheduled_out", "scheduled_off", "actual_out", 
+        "origin_airport", "dt", "fa_flight_id", "airline_code", "flight_number",
+        "destination_airport", "scheduled_out", "scheduled_off", "actual_out", 
         "actual_off", "departure_delay", "runway_delay"
     ]
 
@@ -290,16 +290,16 @@ def test_clean_flights(spark):
               for c in mock_df.columns]
         ).collect()
     )
-    assert rows == [
-        ("2026-07-01", "FLT1", "SWA", "1234", "KLAX",
+    assert rows == sorted([
+        ("KSAN", "2026-07-01", "FLT1", "SWA", "1234", "KLAX",
          "2026-07-01 07:00:00", "2026-07-01 07:10:00", 
          "2026-07-01 07:05:00", "2026-07-01 07:17:32",
          300, 752),
-        ("2026-07-01", "FLT2", "UAL", "567", "KSFO",
+        ("KLAX", "2026-07-01", "FLT2", "UAL", "567", "KSFO",
          "2026-07-01 09:00:00", "2026-07-01 09:10:00",
          "2026-07-01 08:59:50", "2026-07-01 09:20:00",
          -10, 1210),
-    ]
+    ])
 
 def test_date_types(spark):
     '''

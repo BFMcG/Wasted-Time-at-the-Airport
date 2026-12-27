@@ -9,14 +9,23 @@ import pytest
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-west-2")
 
 import api_handler
+from airports import Airport
 
 
 # handler test fixtures
 @pytest.fixture
+def mock_airports():
+    return (
+        Airport("KSAN", "San Diego"),
+        Airport("KLAX", "Los Angeles")
+    )
+
+
+@pytest.fixture
 def mock_flights():
     return [
-        {"fa_flight_id": "FLT1", "ident": "SWA100", "origin": "SAN", "destination": "KLAX"},
-        {"fa_flight_id": "FLT2", "ident": "UAL200", "origin": "SAN", "destination": "KSFO"},
+        {"fa_flight_id": "FLT1", "ident": "SWA100", "origin": "KSAN", "destination": "KLAX"},
+        {"fa_flight_id": "FLT2", "ident": "UAL200", "origin": "KSAN", "destination": "KSFO"},
     ]
 
 @pytest.fixture
@@ -51,6 +60,14 @@ def freeze_time():
         yield set_now
 
 @pytest.fixture
+def mock_sleep():
+    '''
+    Replaces time.sleep so tests don't wait 62 seconds.
+    '''
+    with patch("api_handler.time.sleep") as fake:
+        yield fake
+
+@pytest.fixture
 def mock_s3():
     '''
     Replaces the S3 bucket.
@@ -63,8 +80,8 @@ def mock_get_flight_data():
     '''
     Replaces get_flight_data function for testing the handler.
     '''
-    with patch("api_handler.get_flight_data") as fake:
-        yield fake
+    with patch("api_handler.GetRequest") as fake:
+        yield fake.return_value.get_flight_data
 
 @pytest.fixture(autouse=True)
 def env(monkeypatch):
@@ -92,60 +109,67 @@ def test_build_key():
     '''
     Testing the S3 key build is proper
     '''
-    key = api_handler.build_key("2026-01-01T07:00:00Z")
-    assert key == "raw/flightaware/airport=KSAN/departures_2026-01-01.jsonl.gz"
+    key = api_handler.build_key("2026-01-01T07:00:00Z", Airport("ABC", "abc land"))
+    assert key == "raw/flightaware/airport=ABC/departures_2026-01-01.jsonl.gz"
  
  
-def test_writes_flights_to_s3(mock_s3, mock_get_flight_data, mock_flights, mock_window):
+def test_writes_flights_to_s3(mock_s3, mock_get_flight_data, mock_airports, mock_flights, 
+                              mock_window, mock_sleep):
     '''
-    Tests S3 environment, the flights are in the json body,
-    and all of the expected return values match.
+    KSAN has flights and is written to S3. KLAX has no flights, so 
+    an error is raised after the KSAN flights have been written.
     '''
-    mock_get_flight_data.return_value = mock_flights
 
-    result = api_handler.handler(mock_window, None)
- 
-    # Checking mock_s3 bucket
-    args = mock_s3.put_object.call_args.kwargs
-    assert args["Bucket"] == "my-raw-bucket"
-    assert args["Key"] == "raw/flightaware/airport=KSAN/departures_2026-01-01.jsonl.gz"
- 
-    # Unzipping mock_s3 to count flights
-    text = gzip.decompress(args["Body"]).decode("utf-8")
-    lines = text.split("\n")
-    assert len(lines) == 2
-    
-    # Checking first flight and _ingested_at
-    first_flight = json.loads(lines[0])
-    assert first_flight["fa_flight_id"] == "FLT1"
-    assert "_ingested_at" in first_flight
- 
-    # Checking return value of S3 bucket
-    assert result["statusCode"] == 200
-    assert result["bucket"] == "my-raw-bucket"
-    assert result["key"] == args["Key"]
-    assert result["record_count"] == 2
-    assert result["window"] == mock_window
- 
- 
-def test_no_flights(mock_s3, mock_get_flight_data, mock_window):
-    '''
-    Testing if flights is empty ([]) an error is raised
-    and no nothing is uploaded to flights.
-    '''
-    mock_get_flight_data.return_value = []
+    ksan, _ = mock_airports
 
+    mock_get_flight_data.side_effect = [mock_flights, []]
+
+    # Error raised because KLAX has no flights
     with pytest.raises(RuntimeError) as error:
-        api_handler.handler(mock_window, None)
+        api_handler.handler(mock_window, None, airports=mock_airports)
 
     expected = (
         f"statusCode: 200, flights empty for {mock_window['start']} -> {mock_window['end']}."
     )
     assert str(error.value) == expected
 
-    # Nothing should be uploaded when there are no flights
-    mock_s3.put_object.assert_not_called()
- 
+    # Both airports are called, with a sleep inbetween
+    assert mock_get_flight_data.call_count == 2
+    mock_sleep.assert_called_once_with(62)
+
+    # KSAN flights are uploaded
+    mock_s3.put_object.assert_called_once()
+    args = mock_s3.put_object.call_args.kwargs
+    assert args["Bucket"] == "my-raw-bucket"
+    assert args["Key"] == f"raw/flightaware/airport={ksan.code}/departures_2026-01-01.jsonl.gz"
+    assert args["ContentType"] == "application/x-ndjson"
+    assert args["ContentEncoding"] == "gzip"
+
+    # Checking all flights were written
+    text = gzip.decompress(args["Body"]).decode("utf-8")
+    rows = text.split("\n")
+    assert len(rows) == len(mock_flights)
+
+
+def test_handler_return_value(mock_s3, mock_get_flight_data, mock_flights, mock_window,
+                              mock_sleep, mock_airports):
+    '''
+    When every airport has flights, the handler reports one file per airport.
+    '''
+    mock_get_flight_data.return_value = mock_flights
+
+    result = api_handler.handler(mock_window, None, airports=mock_airports)
+
+    assert result["statusCode"] == 200
+    assert result["bucket"] == "my-raw-bucket"
+    assert result["files"] == [
+        {"airport": a.code,
+         "key": f"raw/flightaware/airport={a.code}/departures_2026-01-01.jsonl.gz",
+         "record_count": len(mock_flights)}
+        for a in mock_airports
+    ]
+    assert result["window"] == mock_window
+
  
 def test_missing_env(monkeypatch, mock_get_flight_data):
     '''

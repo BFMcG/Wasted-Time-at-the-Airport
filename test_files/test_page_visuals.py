@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import MagicMock
 from page_visuals import (
-    get_rows, get_one_row, hr_min_secs, hr_min, short_date, short_month,
+    get_rows, get_one_row, hr_min_secs, hr_min, short_date, short_month, asset_url,
     StatBlock, Section, LineChart, Column, ImageColumn, Table
     )
 
@@ -9,8 +9,8 @@ DOCUMENT = {
         "data_date": "2026-12-07",
         "views": {
             "flights": [
-                {"airline": "Delta", "delay_secs": 90061},
-                {"airline": "United", "delay_secs": None},
+                {"airline": "Delta", "delay_secs": 90061, "logo": "images/logo/delta.webp"},
+                {"airline": "United", "delay_secs": None, "logo": None},
             ],
             "empty": [],
         },
@@ -37,18 +37,14 @@ def mock_chart():
 def mock_fmt(value):
     return f"{value} test"
 
-@pytest.fixture
-def mock_image():
-    return {"Delta": "image/test.webp"}
-    
-
 # Helper Functions
 def test_get_rows():
     assert get_rows(DOCUMENT["views"], "flights") == ROWS
     assert get_rows(DOCUMENT["views"], "empty") == []
 
 def test_get_one_row():
-    assert get_one_row(DOCUMENT["views"], "flights") == {"airline": "Delta", "delay_secs": 90061}
+    assert get_one_row(DOCUMENT["views"], "flights") == {"airline": "Delta", "delay_secs": 90061, 
+                                                         "logo": "images/logo/delta.webp"}
     assert get_one_row(DOCUMENT["views"], "empty") == {}
 
 def test_hr_min_secs():
@@ -76,7 +72,7 @@ def test_short_date(bad_dates):
         short_date(2026)
 
 @pytest.mark.parametrize("bad_dates", BAD_DATES)
-def test_get_month(bad_dates):
+def test_short_month(bad_dates):
     with pytest.raises(ValueError, match="Invalid date, expecting YYYY-MM-DD"):
         short_month(bad_dates)
     
@@ -88,6 +84,12 @@ def test_get_month(bad_dates):
     assert short_month("2026-01-01") == "Jan"
     assert short_month("2026-02-01") == "Feb"
     assert short_month("2026-03-01") == "Mar"
+
+def test_asset_url():
+    path = "images/logo/delta.webp"
+    url = asset_url(path)
+
+    assert url == "../images/logo/delta.webp"
 
 def test_statblock():
     value_1 = 1
@@ -220,25 +222,25 @@ def test_column():
     # Column Names
     assert '<th class="align-left">test col</th>' == result.col_name_html()
 
-def test_image_column(mock_image):
+def test_image_column():
     result_delt = ImageColumn(
         col_name="test col",
         view_col="airline",
-        images = mock_image
+        image_col = "logo"
     ).cell_html(ROWS[0])
 
     # image exists
-    assert '<td><img class="cell-img" src="image/test.webp"' in result_delt
+    assert '<td><img class="cell-img" src="../images/logo/delta.webp"' in result_delt
     assert 'alt="Delta" loading="lazy"></td>' in result_delt
 
     # image doesn't exist
     result_unit = ImageColumn(
         col_name="test col",
         view_col="airline",
-        images = mock_image
+        image_col = "logo"
     ).cell_html(ROWS[1])
 
-    assert '<td class="align-left">United</td>' == result_unit
+    assert '<td class="align-left">United</td>' in result_unit
 
 
 TABLE_CASES = [
@@ -277,6 +279,7 @@ def test_table(expected):
 
     for part in expected:
         assert part in result
+
 
 
 

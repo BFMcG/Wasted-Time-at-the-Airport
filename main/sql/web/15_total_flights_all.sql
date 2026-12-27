@@ -4,7 +4,9 @@ WITH params as (
 ),
 
 year_flights as (
-    SELECT a.airline_name,
+    SELECT a.origin_airport,
+        a.logo, 
+        a.airline_name,
         a.dt,
         a.total_delay_secs,
         p.yest
@@ -14,11 +16,9 @@ year_flights as (
     AND a.dt <= p.yest
 )
 
-SELECT airline_name,
+SELECT origin_airport, logo, airline_name,
     SUM(CASE WHEN dt = yest THEN 1 ELSE 0 END) as num_flights_yest,
     SUM(CASE WHEN dt >= date_trunc('month', yest) THEN 1 ELSE 0 END) as num_flights_month,
     COUNT(*) as num_flights_year
 FROM year_flights
-GROUP BY airline_name
-ORDER BY num_flights_year DESC
-LIMIT 8
+GROUP BY origin_airport, logo, airline_name

@@ -1,4 +1,5 @@
 CREATE TABLE flights.silver_flights (
+    origin_airport    string,
     dt                date,
     fa_flight_id      string,
     airline_code      string,

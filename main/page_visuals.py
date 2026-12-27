@@ -110,6 +110,14 @@ def short_month(date):
 
     return month_map[month]
 
+def asset_url(path):
+    '''
+    turns a site root path into a path
+    that works for multiple airports
+    images/logo/delta.webp --> ../images/logo/delta.webp
+    '''
+    return "../" + path
+
 
 
 # Building Classes
@@ -162,7 +170,7 @@ class Section:
     def to_html(self):
         stats_html = "".join(stat.to_html() for stat in self.stats)
         return f"""
-        <section class="home-section">
+        <section class="timewasted-section">
           <div class="section-row">
             <div class="section-text">
               <h2 class="section-title">{escape(self.title)}</h2>
@@ -386,18 +394,18 @@ class Column:
 
 
 class ImageColumn(Column):
-    def __init__(self, col_name, view_col, images, default=""):
+    def __init__(self, col_name, view_col, image_col, default=""):
         super().__init__(col_name, view_col, default=default)
-        self.images = images
+        self.image_col = image_col
 
     def cell_html(self, row):
-        value = row.get(self.view_col)
-        src = self.images.get(value)
-
-        if src is None:
+        img = row.get(self.image_col)
+        if img is None:
             return super().cell_html(row)
 
-        return (f'<td><img class="cell-img" src="{escape(src)}" '
+
+        value = row.get(self.view_col)
+        return (f'<td><img class="cell-img" src="{escape(asset_url(img))}" '
                 f'alt="{escape(str(value))}" loading="lazy"></td>')
 
 class Table:

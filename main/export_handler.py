@@ -4,30 +4,33 @@ import boto3
 import os
 import json
 
-from athena_exporter import AthenaExporter
+from airports import AIRPORTS
+from athena_exporter import AthenaExporter, ViewSQL
+from page_base import FrontPage
 import pages
 
 S3_PREFIX = "data/web"
-AIRPORT = "KSAN"
 
 VIEWS = [
-    "web_top_delays_yesterday",
-    "web_top_delays_month",
-    "web_top_delays_flights_med",
-    "web_avg_delay_al_all",
-    "web_pct_delays_all",
-    "web_total_flights_all",
-    "web_yesterday_stats",
-    "web_month_stats",
-    "web_year_stats",
-    "web_total_delay_week",
-    "web_average_delay_week",
-    "web_num_flights_delayed_week",
-    "web_top_delays_flights_pct"
+    ViewSQL("web_top_delays_yesterday", "total_delay_secs DESC", 10),
+    ViewSQL("web_top_delays_month", "total_delay_secs DESC", 10),
+    ViewSQL("web_top_delays_flights_med", "median_delay_secs DESC", 10),
+    ViewSQL("web_avg_delay_al_all", "avg_delay_year DESC", 8),
+    ViewSQL("web_pct_delays_all", "pct_delayed_year DESC", 8),
+    ViewSQL("web_total_flights_all", "num_flights_year DESC", 8),
+    ViewSQL("web_yesterday_stats"),
+    ViewSQL("web_month_stats"),
+    ViewSQL("web_year_stats"),
+    ViewSQL("web_total_delay_week"),
+    ViewSQL("web_average_delay_week"),
+    ViewSQL("web_num_flights_delayed_week"),
+    ViewSQL("web_top_delays_flights_pct", 
+            "pct_flights_delayed DESC, num_of_flights DESC",
+            10),
+    ViewSQL("web_airlines_list", "airline_name")
 ]
 
-
-def handler(event, context):
+def handler(event, context, airports=AIRPORTS):
     '''
     Lambda handler that saves Athena queries in gold bucket 
     as JSON files.
@@ -56,47 +59,56 @@ def handler(event, context):
         database="flights"
     )
 
+    results = []
 
-    all_views = athena_exp.fetch_views(VIEWS)
+    for airport in airports:
+        airport_views = athena_exp.fetch_views(VIEWS, airport.code)
 
-    document = {
-        "data_date": data_date,
-        "views": all_views,
-        "generated_at": datetime.now(UTC).isoformat()
-    }
-
-
-    # JSON file
-    key = f"{S3_PREFIX}/airport={AIRPORT}/{data_date}.json"
-
-    s3.put_object(
-            Bucket=bucket,
-            Key=key,
-            Body=json.dumps(document),
-            ContentType="application/json"
-        )
-
-    print(f"Wrote {len(VIEWS)} views to s3://{bucket}/{key}")
+        document = {
+            "data_date": data_date,
+            "views": airport_views,
+            "generated_at": datetime.now(UTC).isoformat()
+        }
 
 
-    # Webpage files
-    rendered_pages = pages.SITE.render_all(document)
+        # JSON file
+        key = f"{S3_PREFIX}/airport={airport.code}/{data_date}.json"
 
-    for page_key, html in rendered_pages.items():
-        complete_p_key = f"website/{page_key}"
         s3.put_object(
-            Bucket=bucket,
-            Key=complete_p_key,
-            Body=html,
-            ContentType="text/html; charset=utf-8",
-            CacheControl="max-age=300"
-        )
-        print(f"Wrote page to s3://{bucket}/{complete_p_key}")
+                Bucket=bucket,
+                Key=key,
+                Body=json.dumps(document),
+                ContentType="application/json"
+            )
+
+        print(f"Wrote {len(VIEWS)} views to s3://{bucket}/{key}")
+
+
+        # Webpage files
+        rendered_pages = pages.make_site(airport).render_all(document)
+
+        for page_key, html in rendered_pages.items():
+            complete_p_key = f"website/{airport.folder}/{page_key}"
+            s3.put_object(
+                Bucket=bucket,
+                Key=complete_p_key,
+                Body=html,
+                ContentType="text/html; charset=utf-8",
+                CacheControl="max-age=300"
+            )
+            print(f"Wrote page to s3://{bucket}/{complete_p_key}")
+
+        results.append({"airport": airport.code, 
+                        "key": key, 
+                        "record_count": sum(len(rows) for rows in airport_views.values())})
+
+    s3.put_object(Bucket=bucket, Key=f"website/{FrontPage.KEY}",
+              Body=FrontPage(airports).render(data_date),
+              ContentType="text/html; charset=utf-8", CacheControl="max-age=300")
     
     return {
         "statusCode": 200,
         "bucket": bucket,
-        "key": key,
-        "record_count": sum(len(rows) for rows in all_views.values()),
+        "files": results,
         "date": data_date
     }

@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from flight_aware_api import get_flight_data
+from flight_aware_api import GetRequest
 
 
 # flight_aware_api test fixtures and mock_response
@@ -44,6 +44,10 @@ def mock_flights_range():
 @pytest.fixture
 def mock_window():
     return {"start": "2026-01-01T07:00:00Z", "end": "2026-01-02T07:00:00Z"}
+
+@pytest.fixture
+def api(mock_window):
+    return GetRequest("TEST", None, mock_window["start"], mock_window["end"])
  
  
 def mock_response(flights, next_link=None, num_pages=1, status_code=200):
@@ -63,20 +67,20 @@ def mock_response(flights, next_link=None, num_pages=1, status_code=200):
  
 
 # API tests
-def test_single_page_returns_flights(mock_get, mock_flights_page, mock_window):
+def test_single_page_returns_flights(mock_get, mock_flights_page, api):
     '''
     Only one page worth of flights with no link,
     only makes one request
     '''
     mock_get.return_value = mock_response(mock_flights_page) # No link, single page
- 
-    flights = get_flight_data(None, mock_window["start"], mock_window["end"])
+
+    flights = api.get_flight_data()
  
     assert flights == mock_flights_page
     assert mock_get.call_count == 1
  
 
-def test_stops_after_five_requests(mock_get, mock_sleep, mock_flights_page, mock_window):
+def test_stops_after_ten_requests(mock_get, mock_sleep, mock_flights_page, api):
     '''
     The last page of every request has a next link, 
     so more data is always available.
@@ -89,19 +93,19 @@ def test_stops_after_five_requests(mock_get, mock_sleep, mock_flights_page, mock
             next_link=f"/flights?cursor=request{i + 1}",
             num_pages=10,
         )
-        for i in range(6)  # a 6th response exists, but must never be requested
+        for i in range(11)  # a 11th response exists, but must never be requested
     ]
- 
-    result = get_flight_data(None, mock_window["start"], mock_window["end"])
+
+    flights = api.get_flight_data()
  
     # 5 requests x 10 pages = 50 pages, and the 5th request's next link is ignored.
-    assert mock_get.call_count == 5
-    assert len(result) == 5 * len(flights_per_request)
+    assert mock_get.call_count == 10
+    assert len(flights) == 10 * len(flights_per_request)
 
     # Using mock_sleep
-    assert mock_sleep.call_count == 5
+    assert mock_sleep.call_count == 10
 
-def test_cursor_points_to_next_page(mock_get, mock_sleep, mock_flights_page, mock_window):
+def test_cursor_points_to_next_page(mock_get, mock_sleep, mock_flights_page, api):
     '''
     Page that has a link with a cursor will point to the next page,
     and the next page has the link
@@ -112,9 +116,9 @@ def test_cursor_points_to_next_page(mock_get, mock_sleep, mock_flights_page, moc
         mock_response(mock_flights_page, next_link="/flights?cursor=abc123"),
         mock_response(page_two),
     ]
- 
-    flights = get_flight_data(None, mock_window["start"], mock_window["end"])
- 
+
+    flights = api.get_flight_data()
+
     assert mock_get.call_count == 2
     # The second request must carry the cursor from the first page's links.next
     second_call = mock_get.call_args_list[1]
@@ -124,7 +128,7 @@ def test_cursor_points_to_next_page(mock_get, mock_sleep, mock_flights_page, moc
     # Using mock_sleep
     assert mock_sleep.call_count == 1
 
-def test_outside_date_range(mock_get, mock_flights_range, mock_window):
+def test_outside_date_range(mock_get, mock_flights_range, api):
     '''
     One flight is scheduled after the window ends, so get_flight_data
     should raise a ValueError naming that flight's index.
@@ -133,9 +137,9 @@ def test_outside_date_range(mock_get, mock_flights_range, mock_window):
     mock_get.return_value = mock_response(mock_flights_range)
 
     with pytest.raises(ValueError, match="Flight 1 is outside of scheduled date range"):
-        get_flight_data(None, mock_window["start"], mock_window["end"])
+        api.get_flight_data()
 
-def test_runtime_error(mock_get, mock_sleep, mock_flights_page, mock_window):
+def test_runtime_error(mock_get, mock_sleep, mock_flights_page, api):
     '''
     Given a status_code of 429, a RuntimeError will occur.
     '''
@@ -146,11 +150,11 @@ def test_runtime_error(mock_get, mock_sleep, mock_flights_page, mock_window):
     ]
 
     with pytest.raises(RuntimeError, match="Code 429: Rate limit exceeded on request 1"):
-        get_flight_data(None, mock_window["start"], mock_window["end"])
+        api.get_flight_data()
 
     assert mock_sleep.call_count == 0
 
-def test_no_flights(mock_get, mock_window):
+def test_no_flights(mock_get, api):
     '''
     Given no test flights recieved a ValueError will occur.
     '''
@@ -158,6 +162,6 @@ def test_no_flights(mock_get, mock_window):
     mock_get.return_value = mock_response([])
 
     with pytest.raises(ValueError, match="No flights were recorded from the API"):
-            get_flight_data(None, mock_window["start"], mock_window["end"])
+        api.get_flight_data()
 
     

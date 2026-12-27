@@ -1,5 +1,19 @@
 import time
 
+class ViewSQL:
+    def __init__(self, name: str, order_by="", limit=None):
+        self.name = name
+        self.order_by = order_by
+        self.limit = limit
+
+    def sql(self, airport):
+        query = f"SELECT * FROM {self.name} WHERE origin_airport = '{airport}'"
+        if self.order_by:
+            query += f" ORDER BY {self.order_by}"
+        if self.limit is not None:
+            query += f" LIMIT {self.limit}"
+        return query
+
 class AthenaExporter:
     def __init__(self, athena_client, workgroup, database,
                  poll_seconds=1, poll_timeout=30):
@@ -84,18 +98,18 @@ class AthenaExporter:
         else:
             raise ValueError(f"Unsupported Athena type: {athena_type}")
         
-    def fetch_views(self, views) -> dict[str, list[dict]]:
+    def fetch_views(self, views, airport) -> dict[str, list[dict]]:
         '''
         Fetches the results for each view in the list of views.
         '''
-        query_ids = {view: self.start_query(f"SELECT * FROM {view}") 
+        query_ids = {view: self.start_query(view.sql(airport)) 
                         for view in views}
 
         result = {}
         for view, query_id in query_ids.items():
             self.wait_for_query(query_id)
             query = self.get_rows(query_id)
-            name = view.removeprefix("web_")
+            name = view.name.removeprefix("web_")
             result[name] = query
 
         return result

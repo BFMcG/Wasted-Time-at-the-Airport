@@ -1,12 +1,15 @@
 import pytest
 from unittest.mock import MagicMock
-from page_base import Page, Site
+from page_base import FrontPage, Page, Site
+from airports import Airport
 
 DOCUMENT = {
         "data_date": "2026-01-01",
         "views": {"flights": [{"FLT1": "1234", "FLT2": "5678"}]},
         "generated_at": "2026-01-01"
     }
+
+AIRPORT = Airport("KSAN", "San Diego")
 
 def make_content(key):
     page_content = MagicMock()
@@ -23,6 +26,14 @@ def mock_page():
     page_2 = Page("2.html", "test_title2", "test_nav2", content_2)
 
     return page_1, [page_1, page_2]
+
+def test_front_page():
+    html = FrontPage([AIRPORT]).render("2026-12-26")
+    assert '<a class="airport-card" href="ksan/index.html">San Diego</a>' in html
+
+def test_front_page_no_airports():
+    with pytest.raises(ValueError):
+        FrontPage([])
 
 def test_nav_html(mock_page):
 
@@ -42,7 +53,7 @@ def test_render(mock_page):
 
     c_page, f_site_pages = mock_page
 
-    result = c_page.render(DOCUMENT, f_site_pages)
+    result = c_page.render(DOCUMENT, f_site_pages, AIRPORT)
 
     assert "<title>test_title1 | Time Wasted at San Diego Airport</title>" in result
     assert '<a href="1.html" class="active">test_nav1</a>' in result
@@ -64,7 +75,7 @@ def mock_site(mock_page):
         page.page_content.make_page.return_value = page
         contents.append(page.page_content)
 
-    return Site(contents), contents
+    return Site(AIRPORT, contents), contents
 
 def test_render_all(mock_site):
 

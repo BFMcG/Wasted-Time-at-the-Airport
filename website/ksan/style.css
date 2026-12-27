@@ -1,0 +1,502 @@
+/* Root variables */
+:root {
+  --title-main: #ffc20e;
+  --title-accent: #e8792b;
+  --boarder: #8a6a4a;
+  --background: #5b3a1b;
+  --dark-background: #472c13;
+  --title-white: #ffffff;
+  --text-grey: #bbbbbb;
+  --foot-notes: #888888;
+  --air_img_wid: 280px;
+  --air_img_gap: 32px;
+  --chart-gap: clamp(120px, 15vw, 320px);
+}
+
+/* Every Page Style */
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--background);
+  color: var(--title-white);
+  font-family: system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+h1 {
+  margin-bottom: 48px;
+}
+
+h2 {
+  font-weight: normal;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.site-title {
+  margin-top: 20px;
+  font-family: "Righteous", system-ui, sans-serif;
+  font-weight: 400;
+  font-size: clamp(1.75rem, 9vw, 6.75rem);
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  color: var(--title-main);
+
+  /* Layer 2: yellow outline */
+  -webkit-text-stroke: 0.12em var(--title-accent);
+  paint-order: stroke fill;
+}
+
+/* Home page */
+.timewasted {
+  width: 100%;
+}
+
+.timewasted .site-title {
+  margin-bottom: clamp(45px, 8vw, 140px);
+}
+
+nav {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  background-color: var(--dark-background);
+  border-bottom: 1px solid var(--boarder);
+}
+
+nav a {
+  color: var(--title-white);
+  text-decoration: none;
+}
+
+.nav-links {
+  display: flex;
+  gap: 24px;
+}
+
+.nav-links a + a {
+  border-left: 1px solid var(--boarder);
+  padding-left: 24px;
+}
+
+.home-link {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+@media (max-width: 700px) {
+  nav {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .home-link {
+    position: static;
+    transform: none;
+  }
+}
+
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 16px;
+
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+/* Home sections */
+.timewasted-section {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto var(--chart-gap);
+}
+
+.section-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vw, 24px);
+}
+
+.section-text {
+  flex: 0 1 550px;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  gap: 8px;
+}
+
+.section-stats {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.5vw, 24px);
+}
+
+.section-title {
+  font-size: clamp(2rem, 4.8vw, 4.8rem);
+  font-weight: bold;
+  color: var(--title-main);
+  text-align: center;
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: 1;
+  margin: clamp(18px, 6vw, 36px);;
+}
+
+.stat-sentence {
+  margin: 0;
+  color: var(--title-main);
+  font-size: clamp(1.25rem, 2.25vw, 2.25rem);
+  font-weight: bold;
+  line-height: 1.3;
+  white-space: pre-line;
+}
+
+.stat-sentence .stat-value {
+  color: var(--title-white);
+  font-size: clamp(1.5rem, 3.25vw, 3.25rem);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- chart size on screen ---- */
+.section-row .chart {
+  --chart-title-size: clamp(1rem, 2.5vw, 2rem);
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 875px;
+  padding-top: 124px
+}
+
+.chart h2 {
+  font-size: clamp(1rem, 2.5vw, 2rem);
+  line-height: 1.2;
+  color: var(--title-white);
+  text-transform: none;
+  letter-spacing: normal;
+  margin: 0 0 4px;
+}
+
+.footnote,
+.table-footnote {
+  color: var(--foot-notes);
+  font-size: 0.9rem;
+}
+
+.table-footnote {
+  text-align: left;
+  margin: 8px 0 0;
+}
+
+
+
+/* Chart size */
+.chart {         
+  width: 100%;
+}
+
+/* scales with the screen; viewBox keeps the shape */
+.chart svg {
+  display: block;
+  width: 100%;                   
+  height: auto;
+  overflow: visible;
+}
+
+/* Creating area under chart */
+.chart .area {
+  fill: var(--title-main);
+  fill-opacity: 0.15;
+  stroke: none;
+  pointer-events: none;
+}
+
+/* dotted lines under points */
+.chart .vline {
+  stroke: var(--text-grey);
+  stroke-opacity: 0.4;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+
+/* without this, SVG fills the area under the line black */
+.chart .line {
+  fill: none;                    
+  stroke: var(--title-main);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* page background, so dots stand off the line */
+.chart .dot {
+  fill: var(--title-main);
+  stroke: var(--background);               
+  stroke-width: 1.5;
+  transition: r 0.1s;
+}
+
+/* bigger invisible circle = easier to hover */
+.chart .hit {
+  fill: transparent;             
+}
+
+.chart .axis {
+  fill: none;
+  stroke: var(--boarder);
+}
+
+.chart .axis-title {
+  fill: var(--title-white);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+
+/* SVG text uses fill, not color */
+.chart .tick {
+  fill: var(--text-grey);                 
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .point {
+  cursor: pointer;
+  outline: none;
+}
+
+/* hovered/focused dot grows and turns white */
+.chart .point:hover .dot,
+.chart .point:focus .dot {
+  r: 6;                          
+  fill: var(--title-white);
+}
+
+.chart .point .tip {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--title-white);
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.chart .point:hover .tip,
+.chart .point:focus .tip { 
+  opacity: 1; 
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart .dot,
+  .chart .point .tip {
+    transition: none;
+  }
+}
+
+
+ /* How delay is calculated */
+.disclaimer {
+  font-size: clamp(1rem, calc(3vw), 2rem);
+  font-weight: bold;
+  color: var(--title-main);
+  text-transform: none;
+  letter-spacing: 0.05em;
+  margin-bottom: 24px;
+}
+
+.gate_run {
+  font-size: clamp(0.95rem, 1.5vw, 1.5rem);
+  color: var(--foot-notes);
+  letter-spacing: 0.05em;
+  margin-bottom: 24px;
+}
+
+.gate_run strong {
+  font-weight: bold;
+  color: var(--title-main);
+}
+
+/* Home Page Airlines */
+.airlines {
+  margin: 0 0 32px;
+}
+
+.airline-title {
+  font-size: clamp(1.5rem, calc(5vw), 3.5rem);
+  font-weight: bold;
+  color: var(--title-white);
+  text-transform: none;
+  letter-spacing: 0.05em;
+  margin-bottom: 24px;
+}
+
+.airline-grid {
+  display: grid;
+  /* 4 across -> 8 logos make 2 rows */
+  grid-template-columns: repeat(4, var(--air_img_wid));
+  grid-auto-rows: 200px;
+  gap: 24px var(--air_img_gap);
+  justify-content: center;
+}
+
+.airline-grid img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain; 
+  background: var(--title-white);
+  padding: 12px;
+  border-radius: 8px;
+  box-sizing: border-box; 
+}
+
+
+
+/* Phones: 2 across (4 rows) */
+@media (max-width: 1000px) {
+  :root {
+    --air_img_wid: 140px 
+  }
+  .airline-grid {
+    grid-template-columns: repeat(2, var(--air_img_wid));
+    grid-auto-rows: 80px;
+  }
+  .section-row {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .section-text {
+    flex: none;
+    width: 100%;
+    max-width: 550px;
+  }
+
+  .section-row .chart {
+    flex: none;
+    width: 100%;
+    padding-top: 0;
+  }
+}
+
+.definitions {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  text-align: left;
+}
+
+/* Tables (shared by any page that uses Table) */
+.table-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 75px;
+  margin-bottom: 48px;
+  width: 100%;
+  max-width: 1400px;
+}
+
+.data-table {
+  flex: 1 1 100%;
+  max-width: 1120px;
+}
+
+.data-table .align-left   { text-align: left; }
+.data-table .align-center { text-align: center; }
+
+.data-table table {
+  width: 100%;
+  table-layout: auto;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--boarder);
+}
+
+.data-table th,
+.data-table td {
+  padding: 14px 28px;
+  font-size: 1.15rem;
+  border-bottom: 1px solid var(--boarder);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.data-table th {
+  color: var(--text-grey);
+  font-weight: normal;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  width: 1%;
+}
+
+.data-table .gap {
+  padding: 0;
+}
+
+
+
+/* Longest Delays page: highlight the Delay column */
+.data-table .cell-img {
+  width: 48px;
+  height: 34px;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+}
+
+@media (max-width: 600px) {
+  .data-table th,
+  .data-table td {
+    padding: 10px 12px;
+    font-size: 1rem;
+  }
+
+  .data-table th {
+    white-space: normal;
+  }
+}
+
+@media (min-width: 1101px) {
+  .table-row.side-by-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px 64px;
+    max-width: 1400px;
+  }
+
+  .table-row.side-by-side .data-table {
+    max-width: none;
+  }
+
+  .table-row.side-by-side h2 {
+    min-height: 2.6em;
+  }
+}
+
+/* Airline Stats */
+.data-table.highlight-values td:not(:first-child) {
+  color: var(--title-white);
+  font-weight: bold;
+}
+
+.data-table.highlight-values td:last-child {
+  color: var(--title-main);
+}
