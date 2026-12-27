@@ -1,4 +1,4 @@
-from athena_exporter import AthenaExporter
+from athena_exporter import ViewSQL, AthenaExporter
 import pytest
 from unittest.mock import MagicMock
 
@@ -166,15 +166,15 @@ def test_fetch_views(mock_exporter, mock_fetch):
     '''
     Testing the fetch views come out as expected
     '''
-    views = ["web_avg_delay_al_month",
-            "web_avg_delay_al_yesterday"]
+    views = [ViewSQL("web_top_delays_month"),
+            ViewSQL("web_top_delays_yesterday")]
 
     mock_exporter.start_query = mock_fetch.start_query
     mock_exporter.wait_for_query = mock_fetch.wait_for_query
     mock_exporter.get_rows = mock_fetch.get_rows
 
-    assert mock_exporter.fetch_views(views) == {
-        "avg_delay_al_month": [{'airline_name': 'United', 'num_flights': 2}],
-        "avg_delay_al_yesterday": [{'airline_name': 'Delta', 'num_flights': None}]
+    assert mock_exporter.fetch_views(views, "KSAN") == {
+        "top_delays_month": [{'airline_name': 'United', 'num_flights': 2}],
+        "top_delays_yesterday": [{'airline_name': 'Delta', 'num_flights': None}]
         }
             

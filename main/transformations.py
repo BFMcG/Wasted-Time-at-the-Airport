@@ -10,20 +10,19 @@ from pyspark.sql.types import (
     StructType,
 )
 
-AIRPORT = "KSAN"
 RAW_PREFIX = "raw/flightaware"
 PST = "America/Los_Angeles"
 
 TIMESTAMP_COLS = ["scheduled_out", "scheduled_off", "actual_out", "actual_off"]
 
+AIRPORT_STRUCT = StructType([StructField("code_icao", StringType())])
 
 RAW_SCHEMA = StructType([
+    StructField("origin", AIRPORT_STRUCT),
     StructField("dt", StringType()),
     StructField("fa_flight_id", StringType()),
     StructField("ident_icao", StringType()),
-    StructField("destination", StructType(
-        [StructField("code_icao", StringType())]
-        )),
+    StructField("destination", AIRPORT_STRUCT),
     StructField("departure_delay", IntegerType()),
     StructField("scheduled_out", StringType()),
     StructField("scheduled_off", StringType()),
@@ -131,11 +130,12 @@ def clean_flights(df: DataFrame) -> DataFrame:
     df = pst_time(df)
 
     return df.select(
+        F.col("origin.code_icao").alias("origin_airport"),
         "dt",
         "fa_flight_id",
         "airline_code",
         "flight_number",
-        F.col("destination.code_icao").alias("code_icao"),
+        F.col("destination.code_icao").alias("destination_airport"),
         "scheduled_out",
         "scheduled_off",
         "actual_out",
@@ -212,7 +212,7 @@ def main():
     # Setting up Athena parameters for IcebergTable 
 
     dst = f"s3://{args['CLEAN_BUCKET']}/iceberg/"
-    src = f"s3://{args['RAW_BUCKET']}/{RAW_PREFIX}/airport={AIRPORT}/departures_*.jsonl.gz"
+    src = f"s3://{args['RAW_BUCKET']}/{RAW_PREFIX}/airport=*/departures_*.jsonl.gz"
     
 
     silver = IcebergTable(

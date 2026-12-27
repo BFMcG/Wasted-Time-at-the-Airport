@@ -2,31 +2,24 @@ from html import escape
 
 from page_base import Page, Site
 from page_visuals import (
-    get_rows, get_one_row, pct, min_num, hr_num, hr_min_secs, hr_min, short_date, short_month,
+    get_rows, get_one_row, pct, min_num, hr_num, hr_min_secs, hr_min, short_date, short_month, asset_url,
     StatBlock, Section, LineChart, Column, ImageColumn, Table
 )
 
-
-FULL_LOGOS = {
-    'Southwest': "images/logo/southwest.webp",
-    'Alaska/Horizon': "images/logo/alaska.webp",
-    'SkyWest': "images/logo/skywest.webp",
-    'United': "images/logo/united.webp",
-    'American': "images/logo/american.webp",
-    'Delta': "images/logo/delta.webp",
-    'Frontier': "images/logo/frontier.webp",
-    'JetBlue': "images/logo/jetblue.webp"
-}
 
 NBSP = "\u2060\u2009\u2060"
 NBSP_XL = "\u00a0"
 EX_SPACE = "\u2002"
 
+
 # Pages
-class HomePage:
+class TimeWastedPage:
     '''
-    Creating Home Page.
+    Creating Time Wasted Page.
     '''
+    def __init__(self, airport):
+        self.airport = airport
+
     @staticmethod
     def _get_row_total_delay(document, view_title):
         '''
@@ -43,28 +36,21 @@ class HomePage:
 
         return days, hours, minutes, seconds
     
-    def _airlines_used(self):
+    def _airlines_used(self, document):
         '''
         Text with airlines used at the bottom of 
         the page.
         '''
-        images = (
-            ("images/full_name/alaska.webp",    "Alaska Airlines"),
-            ("images/full_name/american.webp",  "American Airlines"),
-            ("images/full_name/delta.webp",     "Delta Air Lines"),
-            ("images/full_name/frontier.webp",  "Frontier Airlines"),
-            ("images/full_name/jetblue.webp",   "JetBlue"),
-            ("images/full_name/skywest.webp",   "SkyWest Airlines"),
-            ("images/full_name/southwest.webp", "Southwest Airlines"),
-            ("images/full_name/united.webp",    "United Airlines")
-        )
+        rows = get_rows(document["views"], "airlines_list")
 
-        if not images:
-            return ""
+
         fmt_imgs = "".join(
-            f'<img src="{escape(src)}" alt="{escape(alt)}" loading="lazy">'
-            for src, alt in images
+            f'<img src="{escape(asset_url(r["full_name"]))}" alt="{escape(r["airline_name"])}" loading="lazy">'
+            for r in rows if r.get("full_name")
         )
+        if not fmt_imgs:
+            return ""
+        
         return (
             '    <section class="airlines">\n'
             '      <h2 class="airline-title">Airlines Tracked</h2>\n'
@@ -209,10 +195,10 @@ class HomePage:
         )
 
         return (
-            '    <div class="home">\n'
-            '    <h1 class="site-title">Time Wasted<br>at San Diego Airport</h1>\n'
+            '    <div class="timewasted">\n'
+            f'    <h1 class="site-title">Time Wasted<br>at {escape(self.airport.name)} Airport</h1>\n'
             + "".join(section.to_html() for section in sections)
-            + self._airlines_used()
+            + self._airlines_used(document)
             + '    </div>\n'
             '    <h2 class="disclaimer">Delay is calculated by combining the *gateway delay and the *runway delay.</h2>\n'
             '    <div class="definitions">\n'
@@ -223,8 +209,8 @@ class HomePage:
 
     def make_page(self):
         return Page(key="index.html", 
-                    title="Home", 
-                    nav_label="Home",
+                    title="Time Wasted", 
+                    nav_label="Time Wasted",
                     page_content=self)
 
 
@@ -234,27 +220,27 @@ class LongestDelays:
     '''
 
     COLUMNS_YEST = (
-        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        ImageColumn(col_name="Airline", view_col="airline_name", image_col="logo"),
         Column(col_name="Flight", view_col="flight_number"),
         Column(col_name="Delay", view_col="total_delay_secs", fmt=hr_min, default=0)
     )
 
     COLUMNS_MON = (
-        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        ImageColumn(col_name="Airline", view_col="airline_name", image_col="logo"),
         Column(col_name="Date", view_col="dt"),
         Column(col_name="Flight #", view_col="flight_number"),
         Column(col_name="Delay", view_col="total_delay_secs", fmt=hr_min, default=0)
     )
 
     COLUMNS_MED = (
-        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        ImageColumn(col_name="Airline", view_col="airline_name", image_col="logo"),
         Column(col_name="Flight #", view_col="flight_number"),
         Column(col_name="Departures", view_col="num_of_flights", align="center"),
         Column(col_name="Delay", view_col="median_delay_secs", fmt=hr_min, default=0)
     )
 
     COLUMNS_PCT = (
-        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        ImageColumn(col_name="Airline", view_col="airline_name", image_col="logo"),
         Column(col_name="Flight #", view_col="flight_number"),
         Column(col_name="Departures", view_col="num_of_flights", align="center"),
         Column(col_name="% Delayed", view_col="pct_flights_delayed", fmt=pct, default=0)
@@ -280,16 +266,16 @@ class LongestDelays:
                            columns=self.COLUMNS_MED, 
                            view_name="top_delays_flights_med", 
                            css_class="highlight-values", 
-                           footnote="*Flights with 5 or more departures "
-                                    "(less than 5 at the start of the month).")
+                           footnote="*Flights with 10 or more departures "
+                                    "(less than 10 at the start of the month).")
         
         flight_pct = Table(document, 
                            table_name=f"*Most Delayed Flights Percentage ({short_month(document['data_date'])})",
                            columns=self.COLUMNS_PCT, 
                            view_name="top_delays_flights_pct", 
                            css_class="highlight-values", 
-                           footnote="*Flights with 5 or more departures "
-                                    "(less than 5 at the start of the month).")
+                           footnote="*Flights with 10 or more departures "
+                                    "(less than 10 at the start of the month).")
 
         return (
             '    <h1 class="site-title">Longest Delays</h1>\n'
@@ -310,21 +296,21 @@ class LongestDelays:
 class AirlineStats:
 
     COLUMNS_AVG = (
-        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        ImageColumn(col_name="Airline", view_col="airline_name", image_col="logo"),
         Column(col_name="Yesterday", view_col="avg_delay_yest", fmt=hr_min_secs),
         Column(col_name="This Month", view_col="avg_delay_month", fmt=hr_min_secs),
         Column(col_name="This Year", view_col="avg_delay_year", fmt=hr_min_secs)
     )
 
     COLUMNS_PCT = (
-        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        ImageColumn(col_name="Airline", view_col="airline_name", image_col="logo"),
         Column(col_name="Yesterday", view_col="pct_delayed_yest", fmt=pct),
         Column(col_name="This Month", view_col="pct_delayed_month", fmt=pct),
         Column(col_name="This Year", view_col="pct_delayed_year", fmt=pct)
     )
 
     COLUMNS_TOT = (
-        ImageColumn(col_name="Airline", view_col="airline_name", images=FULL_LOGOS),
+        ImageColumn(col_name="Airline", view_col="airline_name", image_col="logo"),
         Column(col_name="Yesterday", view_col="num_flights_yest", align="center", default="-"),
         Column(col_name="This Month", view_col="num_flights_month", align="center", default="-"),
         Column(col_name="This Year", view_col="num_flights_year", align="center", default="-")
@@ -365,8 +351,8 @@ class AirlineStats:
                     nav_label="Airline Statistics",
                     page_content=self)
 
-
-SITE = Site([HomePage(), LongestDelays(), AirlineStats()])
+def make_site(airport):
+    return Site(airport, [TimeWastedPage(airport), LongestDelays(), AirlineStats()])
     
 
         

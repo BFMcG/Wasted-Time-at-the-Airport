@@ -1,5 +1,5 @@
 CREATE OR REPLACE VIEW flights.airlines_tracked AS
-WITH delays as (SELECT s.*, a.airline_name,
+WITH delays as (SELECT s.*, a.airline_name, a.logo,
 CASE
     WHEN s.departure_delay <= 600 THEN 0
     ELSE s.departure_delay - 600 END as gate_delay,
@@ -19,7 +19,10 @@ CASE
     ELSE s.runway_delay - 1200 END as takeoff_delay
 FROM flights.silver_flights s
 JOIN flights.airlines a
-ON s.airline_code = a.airline_code)
+    ON s.airline_code = a.airline_code
+JOIN flights.airport_airlines aa
+    ON  s.origin_airport = aa.origin_airport
+    AND a.airline_name   = aa.airline_name)
 
 SELECT *, 
 (gate_delay + takeoff_delay) as total_delay_secs

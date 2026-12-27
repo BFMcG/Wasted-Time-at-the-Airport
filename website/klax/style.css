@@ -1,13 +1,13 @@
 /* Root variables */
 :root {
-  --title-yellow: #ffc20e;
-  --title-orange: #e8792b;
-  --boarder: #8a6a4a;
-  --background: #5b3a1b;
-  --dark-background: #472c13;
+  --title-main: #ffffff;
+  --title-accent: #EF3E42;
+  --boarder: #4a86c5;
+  --background: #005a9c;
+  --dark-background: #003e7e;
   --title-white: #ffffff;
-  --text-grey: #bbbbbb;
-  --foot-notes: #888888;
+  --text-grey: #dbe7f3;
+  --foot-notes: #bcd4ea;
   --air_img_wid: 280px;
   --air_img_gap: 32px;
   --chart-gap: clamp(120px, 15vw, 320px);
@@ -37,31 +37,27 @@ h2 {
 
 .site-title {
   margin-top: 20px;
-  font-family: "Righteous", system-ui, sans-serif;
-  font-weight: 400;              /* Righteous only comes in one weight */
+  font-family: "Lobster";
+  font-weight: 400;
   font-size: clamp(1.75rem, 9vw, 6.75rem);
   letter-spacing: 0.02em;
   line-height: 1.1;
-  color: var(--title-yellow);
-
-  /* Layer 2: yellow outline */
-  -webkit-text-stroke: 0.12em var(--title-orange);
-  paint-order: stroke fill;
+  color: var(--title-main);
 }
 
-/* Home page */
-.home {
+/* Time Wasted page */
+.timewasted {
   width: 100%;
 }
 
-.home .site-title {
+.timewasted .site-title {
   margin-bottom: clamp(45px, 8vw, 140px);
 }
 
 nav {
+  position: relative;
   display: flex;
   justify-content: center;
-  gap: 24px;
   padding: 16px;
   background-color: var(--dark-background);
   border-bottom: 1px solid var(--boarder);
@@ -72,9 +68,34 @@ nav a {
   text-decoration: none;
 }
 
-nav a + a {
+.nav-links {
+  display: flex;
+  gap: 24px;
+}
+
+.nav-links a + a {
   border-left: 1px solid var(--boarder);
   padding-left: 24px;
+}
+
+.home-link {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+@media (max-width: 700px) {
+  nav {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .home-link {
+    position: static;
+    transform: none;
+  }
 }
 
 main {
@@ -92,8 +113,8 @@ main {
   box-sizing: border-box;
 }
 
-/* Home sections */
-.home-section {
+/* Time Wasted sections */
+.timewasted-section {
   width: 100%;
   max-width: 1600px;
   margin: 0 auto var(--chart-gap);
@@ -123,7 +144,7 @@ main {
 .section-title {
   font-size: clamp(2rem, 4.8vw, 4.8rem);
   font-weight: bold;
-  color: var(--title-yellow);
+  color: var(--title-main);
   text-align: center;
   text-transform: none;
   letter-spacing: normal;
@@ -133,7 +154,7 @@ main {
 
 .stat-sentence {
   margin: 0;
-  color: var(--title-yellow);
+  color: var(--title-main);
   font-size: clamp(1.25rem, 2.25vw, 2.25rem);
   font-weight: bold;
   line-height: 1.3;
@@ -141,8 +162,9 @@ main {
 }
 
 .stat-sentence .stat-value {
-  color: var(--title-white);
+  color: var(--title-accent);
   font-size: clamp(1.5rem, 3.25vw, 3.25rem);
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
 
@@ -192,7 +214,7 @@ main {
 
 /* Creating area under chart */
 .chart .area {
-  fill: var(--title-yellow);
+  fill: var(--title-main);
   fill-opacity: 0.15;
   stroke: none;
   pointer-events: none;
@@ -210,7 +232,7 @@ main {
 /* without this, SVG fills the area under the line black */
 .chart .line {
   fill: none;                    
-  stroke: var(--title-yellow);
+  stroke: var(--title-main);
   stroke-width: 2.5;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -218,7 +240,7 @@ main {
 
 /* page background, so dots stand off the line */
 .chart .dot {
-  fill: var(--title-yellow);
+  fill: var(--title-main);
   stroke: var(--background);               
   stroke-width: 1.5;
   transition: r 0.1s;
@@ -289,7 +311,7 @@ main {
 .disclaimer {
   font-size: clamp(1rem, calc(3vw), 2rem);
   font-weight: bold;
-  color: var(--title-yellow);
+  color: var(--title-main);
   text-transform: none;
   letter-spacing: 0.05em;
   margin-bottom: 24px;
@@ -304,7 +326,7 @@ main {
 
 .gate_run strong {
   font-weight: bold;
-  color: var(--title-yellow);
+  color: var(--title-main);
 }
 
 /* Home Page Airlines */
@@ -352,13 +374,21 @@ main {
     grid-auto-rows: 80px;
   }
   .section-row {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "title"
-      "stats"
-      "chart";
-    row-gap: 2px;    
+    flex-direction: column;
+    gap: 16px;
   }
+
+  .section-text {
+    flex: none;
+    width: 100%;
+    max-width: 550px;
+  }
+
+  .section-row .chart {
+    flex: none;
+    width: 100%;
+    padding-top: 0;
+}
 }
 
 .definitions {
@@ -465,5 +495,5 @@ main {
 }
 
 .data-table.highlight-values td:last-child {
-  color: var(--title-yellow);
+  color: var(--title-accent);
 }

@@ -4,6 +4,8 @@ from datetime import datetime, UTC
 import json
 
 import export_handler
+from airports import Airport
+from page_base import FrontPage
 
 FROZEN_DATE = datetime(2026, 1, 2, 15, 0, tzinfo=UTC)
 
@@ -16,14 +18,27 @@ def env(monkeypatch):
     monkeypatch.setenv("WEB_BUCKET", "my-web-bucket")
 
 @pytest.fixture
+def mock_airports():
+    return (
+        Airport("KSAN", "San Diego"),
+        Airport("KLAX", "Los Angeles")
+    )
+
+@pytest.fixture
 def mock_views():
     return {
-        "year_stats": [{"total_hours_wasted": 100, "trips_ny_to_lon": 14,
-                        "delayed_flights": 5000}],
-        "top_delays_yesterday": [
-            {"airline_name": "Delta", "flight_number": "123", "total_delay_secs": 7200},
-            {"airline_name": "United", "flight_number": "456", "total_delay_secs": 3600},
-        ]
+        "KSAN": {
+            "year_stats": [{"total_hours_wasted": 100, "trips_ny_to_lon": 14,
+                            "delayed_flights": 5000}],
+            "top_delays_yesterday": [
+                {"airline_name": "Delta", "flight_number": "123", "total_delay_secs": 7200},
+                {"airline_name": "United", "flight_number": "456", "total_delay_secs": 3600}
+            ]
+        },
+        "KLAX": {
+            "year_stats": [{"total_hours_wasted": 100, "trips_ny_to_lon": 14,
+                                        "delayed_flights": 5000}]
+        }
     }
 
 @pytest.fixture
@@ -54,26 +69,33 @@ def mock_s3():
         yield fake_s3
 
 @pytest.fixture
-def mock_render_all(mock_rendered_pages):
+def mock_rendered_pages(mock_airports):
     '''
-    Replacing render_all.
+    Different fake HTML for each airport.
     '''
-    with patch("export_handler.pages.SITE.render_all") as fake_render:
-        fake_render.return_value = mock_rendered_pages
-        yield fake_render
+    return {
+        airport.code: {
+            "index.html": f"<h1>{airport.name} home</h1>",
+            "longest_delays.html": f"<h1>{airport.name} delays</h1>",
+        }
+        for airport in mock_airports
+    }
 
 @pytest.fixture
-def mock_rendered_pages():
+def mock_sites(mock_airports, mock_rendered_pages):
     '''
-    Replacing rendered web pages.
+    Each airport gets it's own mock site. So each airport also gets
+    it's own mock rendered pages.
     '''
-    page_key_1 = "1.html"
-    page_key_2 = "2.html"
-    html_1 = '<h1>html 1 Title</h1>'
-    html_2 = '<h1>html 2 Title</h1>'
+    sites = {}
+    for airport in mock_airports:
+        site = MagicMock()
+        site.render_all.return_value = mock_rendered_pages[airport.code]
+        sites[airport.code] = site
 
-    return {page_key_1: html_1,
-            page_key_2: html_2}
+    with patch("export_handler.pages.make_site",
+               side_effect=lambda airport: sites[airport.code]):
+        yield sites
 
 
 # Tests
@@ -90,81 +112,125 @@ def test_missing_environment(monkeypatch):
 
 
 @pytest.mark.usefixtures("freeze_time")
-def test_view_failure(mock_s3, mock_exporter):
+def test_view_failure(mock_s3, mock_exporter, mock_airports):
     '''
     Test if a view fails nothing gets written to s3 bucket
     '''
     mock_exporter.return_value.fetch_views.side_effect = RuntimeError("Query FAILED")
 
     with pytest.raises(RuntimeError, match="Query FAILED"):
-        export_handler.handler({}, None)
+        export_handler.handler({}, None, airports=mock_airports)
 
     assert mock_s3.put_object.call_count == 0
 
 
-@pytest.mark.usefixtures("freeze_time", "mock_render_all")
-def test_writes_json_s3(mock_s3, mock_exporter, mock_views):
+@pytest.mark.usefixtures("freeze_time", "mock_sites")
+def test_writes_json_s3(mock_s3, mock_airports, mock_exporter, mock_views):
     '''
     Tests that the bucket has the correct objects
     and the return statement is correct.
     '''
 
-    mock_exporter.return_value.fetch_views.return_value = mock_views
+    fetch_views = mock_exporter.return_value.fetch_views
+    fetch_views.side_effect = lambda views, code: mock_views[code]
 
-    result = export_handler.handler({}, None)
+    result = export_handler.handler({}, None, airports=mock_airports)
 
     # Checking exporter was built properly
+    mock_exporter.assert_called_once()
     settings = mock_exporter.call_args.kwargs
-
     assert settings["workgroup"] == "flight-aggregations"
     assert settings["database"] == "flights"
 
     # Checking document (exctracting for Body in s3)
-    args = mock_s3.put_object.call_args_list[0].kwargs
-    document = json.loads(args["Body"])
-    assert document['data_date'] == "2026-01-01"
-    assert document["views"] == mock_views
-    assert document["generated_at"] == FROZEN_DATE.isoformat()
+    json_calls = [c.kwargs for c in mock_s3.put_object.call_args_list
+                  if c.kwargs["ContentType"] == "application/json"]
+    assert len(json_calls) == len(mock_airports)
 
-    # Checking s3 bucket
-    assert args["Bucket"] == "my-web-bucket"
-    assert args["Key"] == "data/web/airport=KSAN/2026-01-01.json"
-    assert args["ContentType"] == "application/json"
+
+    for airport, args in zip(mock_airports, json_calls):
+        assert args["Bucket"] == "my-web-bucket"
+        assert args["Key"] == f"data/web/airport={airport.code}/2026-01-01.json"
+
+        document = json.loads(args["Body"])
+        assert document["data_date"] == "2026-01-01"
+        assert document["views"] == mock_views[airport.code]
+        assert document["generated_at"] == FROZEN_DATE.isoformat()
 
     # Checking return value
     assert result == {
         "statusCode": 200,
         "bucket": "my-web-bucket",
-        "key": args["Key"],
-        "record_count": 3,
+        "files":[{"airport": a.code,
+             "key": f"data/web/airport={a.code}/2026-01-01.json",
+             "record_count": sum(len(rows) for rows in mock_views[a.code].values())}
+            for a in mock_airports],
         "date": "2026-01-01"
     }
 
 @pytest.mark.usefixtures("freeze_time")
-def test_write_webpage_s3(mock_s3, mock_exporter, mock_views, 
-                          mock_render_all, mock_rendered_pages):
+def test_write_webpage_s3(mock_airports, mock_s3, mock_exporter, mock_views, 
+                          mock_sites, mock_rendered_pages):
     '''
     Tests that the bucket has the correct objects
     and the return statement is correct.
     '''
-    mock_exporter.return_value.fetch_views.return_value = mock_views
 
-    export_handler.handler({}, None)
+    fetch_views = mock_exporter.return_value.fetch_views
+    fetch_views.side_effect = lambda views, code: mock_views[code]
 
-    # Same views JSON received
-    document = mock_render_all.call_args.args[0]
-    assert document["data_date"] == "2026-01-01"
-    assert document["views"] == mock_views
+    export_handler.handler({}, None, airports=mock_airports)
 
-    # Making call
-    calls = mock_s3.put_object.call_args_list
-    assert len(calls) == 1 + len(mock_rendered_pages)
+    # Every airport's site was rendered once, with that day's document
+    for airport in mock_airports:
+        render = mock_sites[airport.code].render_all
+        render.assert_called_once()
+        document = render.call_args.args[0]
+        assert document["data_date"] == "2026-01-01"
+        assert document["views"] == mock_views[airport.code]
 
-    # Itterating through pages and skipping JSON file
-    page_calls = [c.kwargs for c in calls[1:]]
-    for args, (page_key, html) in zip(page_calls, mock_rendered_pages.items()):
+    # Keep only the HTML uploads (the JSON files are tested in test_writes_json_s3)
+    page_calls = [c.kwargs for c in mock_s3.put_object.call_args_list
+                  if c.kwargs["ContentType"].startswith("text/html")
+                  and c.kwargs["Key"] != f"website/{FrontPage.KEY}"]
+
+    # Expected (key, body) pairs, built from mock_airports
+    expected = [
+        (f"website/{a.folder}/{page_key}", html)
+        for a in mock_airports
+        for page_key, html in mock_rendered_pages[a.code].items()
+    ]
+    assert [(c["Key"], c["Body"]) for c in page_calls] == expected
+
+    for args in page_calls:
         assert args["Bucket"] == "my-web-bucket"
-        assert args["Key"] == f"website/{page_key}"
-        assert args["Body"] == html
         assert args["ContentType"] == "text/html; charset=utf-8"
         assert args["CacheControl"] == "max-age=300"
+
+@pytest.mark.usefixtures("freeze_time", "mock_sites")
+def test_write_front_page_s3(mock_airports, mock_s3, mock_exporter, mock_views):
+    '''
+    Tests the landing page is written once to the website root,
+    after every airport's files, linking to each airport.
+    '''
+    fetch_views = mock_exporter.return_value.fetch_views
+    fetch_views.side_effect = lambda views, code: mock_views[code]
+
+    export_handler.handler({}, None, airports=mock_airports)
+
+    calls = [c.kwargs for c in mock_s3.put_object.call_args_list]
+    front_calls = [c for c in calls if c["Key"] == f"website/{FrontPage.KEY}"]
+
+    # One landing page is written
+    assert len(front_calls) == 1
+    assert calls[-1]["Key"] == f"website/{FrontPage.KEY}"
+
+    front = front_calls[0]
+    assert front["Bucket"] == "my-web-bucket"
+    assert front["ContentType"] == "text/html; charset=utf-8"
+    assert front["CacheControl"] == "max-age=300"
+
+    # FrontPage renders yesterday's date
+    assert front["Body"] == FrontPage(mock_airports).render("2026-01-01")
+    for airport in mock_airports:
+        assert f'href="{airport.folder}/index.html"' in front["Body"]

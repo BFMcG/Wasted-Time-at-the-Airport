@@ -1,7 +1,5 @@
 CREATE OR REPLACE VIEW flights.web_top_delays_month as
-SELECT CAST(dt as VARCHAR(10)) as dt, airline_name, flight_number, total_delay_secs
+SELECT origin_airport, logo, CAST(dt as VARCHAR(10)) as dt, airline_name, flight_number, total_delay_secs
 FROM flights.airlines_tracked
 WHERE dt >= date_trunc('month', 
     date(current_timestamp AT TIME ZONE 'America/Los_Angeles') - interval '1' day)
-ORDER BY total_delay_secs DESC
-LIMIT 10

@@ -4,7 +4,9 @@ WITH params as (
 ),
 
 year_flights as (
-    SELECT a.airline_name,
+    SELECT a.origin_airport,
+        a.logo,
+        a.airline_name,
         a.dt,
         a.total_delay_secs,
         p.yest
@@ -14,13 +16,11 @@ year_flights as (
     AND a.dt <= p.yest
 )
 
-SELECT airline_name,
+SELECT origin_airport, logo, airline_name,
     CAST(ROUND(AVG(CASE WHEN dt = yest
         THEN total_delay_secs END)) as INT) as avg_delay_yest,
     CAST(ROUND(AVG(CASE WHEN dt >= date_trunc('month', yest)
         THEN total_delay_secs END)) as INT) as avg_delay_month,
     CAST(ROUND(AVG(total_delay_secs)) as INT) as avg_delay_year
 FROM year_flights
-GROUP BY airline_name
-ORDER BY avg_delay_year DESC
-LIMIT 8
+GROUP BY origin_airport, logo, airline_name

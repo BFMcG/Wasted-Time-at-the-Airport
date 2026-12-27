@@ -3,16 +3,16 @@ import json
 import os
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
+import time
 
 import boto3
-from flight_aware_api import get_flight_data
+from flight_aware_api import GetRequest
+from airports import AIRPORTS
 
-AIRPORT = "KSAN"
 S3_PREFIX = "raw/flightaware"
 
 s3 = boto3.client("s3")
- 
- 
+
 def yesterday_date() -> tuple[str, str]:
     '''
     Yesterday's full UTC day, regardless of daylight savings.
@@ -26,20 +26,18 @@ def yesterday_date() -> tuple[str, str]:
         today_midnight.astimezone(UTC).strftime(fmt)
     )
 
-
-def build_key(date_window) -> str:
+def build_key(date_window, airport) -> str:
     '''
     Building a the key for the S3 bucket for the daily flight data.
-    window_start: "YYYY-MM-DD" format for yesterday's flight data.
+    date_window: "YYYY-MM-DD" format for yesterday's flight data.
     '''
     dt = date_window[:-10]
     return (
-        f"{S3_PREFIX}/airport={AIRPORT}/"
+        f"{S3_PREFIX}/airport={airport.code}/"
         f"departures_{dt}.jsonl.gz"
     )
- 
- 
-def handler(event, context):
+
+def handler(event, context, airports=AIRPORTS):
     event = event or {}
  
     bucket = os.environ.get("RAW_BUCKET")
@@ -60,36 +58,46 @@ def handler(event, context):
         )
     else:
         print("No context available for request")
+
+
+
+    results = []
+    
+    for i, airport in enumerate(airports):
+        if i > 0:
+            time.sleep(62)
+        
+        flights = GetRequest(airport.code, api_key, start, end).get_flight_data()
+        
+        if not flights:
+            raise RuntimeError(f"statusCode: 200, flights empty for {start} -> {end}.")
  
-    flights = get_flight_data(api_key, start, end)
+        ingested_at = datetime.now(UTC).isoformat()
  
-    if not flights:
-        raise RuntimeError(f"statusCode: 200, flights empty for {start} -> {end}.")
- 
-    now = datetime.now(UTC)
-    ingested_at = now.isoformat()
- 
-    # JSON Lines: one flight per line, with an ingestion timestamp
-    body = "\n".join(
-        json.dumps({**flight, "_ingested_at": ingested_at}) for flight in flights
-    )
- 
-    key = build_key(start)
- 
-    s3.put_object(
-        Bucket=bucket,
-        Key=key,
-        Body=gzip.compress(body.encode("utf-8")),
-        ContentType="application/x-ndjson",
-        ContentEncoding="gzip",
-    )
- 
-    print(f"Wrote {len(flights)} flights to s3://{bucket}/{key}")
- 
+        # JSON Lines: one flight per line, with an ingestion timestamp
+        body = "\n".join(
+            json.dumps({**flight, "_ingested_at": ingested_at}) for flight in flights
+        )
+    
+        key = build_key(start, airport)
+    
+        s3.put_object(
+            Bucket=bucket,
+            Key=key,
+            Body=gzip.compress(body.encode("utf-8")),
+            ContentType="application/x-ndjson",
+            ContentEncoding="gzip",
+        )
+    
+        print(f"Wrote {len(flights)} flights to s3://{bucket}/{key}")
+
+        results.append({"airport": airport.code, "key": key, "record_count": len(flights)})
+
     return {
         "statusCode": 200,
         "bucket": bucket,
-        "key": key,
-        "record_count": len(flights),
+        "files": results,
         "window": {"start": start, "end": end},
     }
+    
+        

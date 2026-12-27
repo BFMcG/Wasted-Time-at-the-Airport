@@ -1,7 +1,9 @@
 import pytest
 from unittest.mock import MagicMock
 
-from pages import HomePage, LongestDelays, AirlineStats, SITE, FULL_LOGOS, NBSP, NBSP_XL, EX_SPACE
+import pages
+from pages import TimeWastedPage, LongestDelays, AirlineStats, NBSP, NBSP_XL, EX_SPACE
+from airports import Airport
 
 WEEK_DATES = ["2026-01-01", "2026-01-02", "2026-01-03"]
 
@@ -18,7 +20,7 @@ DOCUMENT = {
     },
 }
 
-
+AIRPORT = Airport("KSAN", "San Diego")
 
 @pytest.fixture
 def mock_chart():
@@ -28,21 +30,21 @@ def mock_chart():
 
 # Whole Site
 def test_every_page_renders():
-    result = SITE.render_all(DOCUMENT)
+    result = pages.make_site(AIRPORT).render_all(DOCUMENT)
 
     assert 'index.html' in result
     assert 'longest_delays.html' in result
     assert 'airline_stats.html' in result
 
-# Home Page
+# Time Wasted Page
 def test_plural():
-    assert HomePage.plural(1, "day") == "day"
-    assert HomePage.plural("1", "day") == "day"
-    assert HomePage.plural(0, "day") == "days"
-    assert HomePage.plural(2, "day") == "days"
+    assert TimeWastedPage.plural(1, "day") == "day"
+    assert TimeWastedPage.plural("1", "day") == "day"
+    assert TimeWastedPage.plural(0, "day") == "days"
+    assert TimeWastedPage.plural(2, "day") == "days"
 
 def test_yesterday_section(mock_chart):
-    result = HomePage()._yesterday_section(DOCUMENT, mock_chart).to_html()
+    result = TimeWastedPage(AIRPORT)._yesterday_section(DOCUMENT, mock_chart).to_html()
 
     assert '<h2 class="section-title">Yesterday...</h2>' in result
 
@@ -54,7 +56,7 @@ def test_yesterday_section(mock_chart):
     assert '<span class="stat-value">25%</span> of flights were delayed.' in result
 
 def test_month_section(mock_chart):
-    result = HomePage()._month_section(DOCUMENT, mock_chart).to_html()
+    result = TimeWastedPage(AIRPORT)._month_section(DOCUMENT, mock_chart).to_html()
 
     assert '<h2 class="section-title">This Month...</h2>' in result
 
@@ -66,7 +68,7 @@ def test_month_section(mock_chart):
     assert f'<span class="stat-value">100</span> hours were wasted waiting at the gate.' in result
 
 def test_year_section(mock_chart):
-    result = HomePage()._year_section(DOCUMENT, mock_chart).to_html()
+    result = TimeWastedPage(AIRPORT)._year_section(DOCUMENT, mock_chart).to_html()
 
     assert '<h2 class="section-title">This Year...</h2>' in result
 
@@ -95,11 +97,15 @@ def test_airline_stats():
     assert "Total Flights Departed" in result
 
 def test_make_page():
-    home_page = HomePage().make_page()
+    home_page = TimeWastedPage(AIRPORT).make_page()
     ld_page = LongestDelays().make_page()
     as_page = AirlineStats().make_page()
 
     assert home_page.key == 'index.html'
     assert ld_page.key == 'longest_delays.html'
     assert as_page.key == 'airline_stats.html'
+
+def test_make_site_builds():
+    site = pages.make_site(AIRPORT)
+    assert [p.key for p in site.pages] == ["index.html", "longest_delays.html", "airline_stats.html"]
 

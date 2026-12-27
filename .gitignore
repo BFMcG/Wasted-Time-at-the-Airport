@@ -6,6 +6,6 @@ pytest
 .ruff_cache/
 .claude
 website/preview.py
-website/*html
+website/**/*.html
 website/images/**/*.png
 
