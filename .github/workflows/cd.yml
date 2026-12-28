@@ -82,6 +82,9 @@ jobs:
           aws s3 sync website s3://${{ vars.WEB_BUCKET }}/website \
             --exclude "*" --include "*.css" \
             --content-type "text/css" --cache-control "max-age=300"
+          aws s3 sync website/images s3://${{ vars.WEB_BUCKET }}/website/images \
+            --exclude "*" --include "*.webp" \
+            --content-type "image/webp" --cache-control "max-age=86400"
 
       - name: Deploy to export Lambda
         run: |
